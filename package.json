@@ -1,0 +1,26 @@
+{
+  "name": "aetas-imperio",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host --port 5200 --strictPort",
+    "build": "vite build",
+    "build:play": "vite build --mode play",
+    "play": "node offline/serve.mjs",
+    "test": "vitest run",
+    "lan": "node server/lan.js"
+  },
+  "dependencies": {
+    "@fontsource/alegreya": "^5.3.1",
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/im-fell-english-sc": "^5.3.1",
+    "three": "^0.187.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

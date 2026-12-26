@@ -1,0 +1,41 @@
+// The line to the referee: finds the party on this network, joins it, comes back by itself when the connection drops,
+// and hands the numbered turns to the match. A socket when the browser allows one, plain requests when it does not
+// (some browsers refuse sockets to a home-made certificate).
+const NONE = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** On the home network, or on the website, where no party can run beside the page? */
+export const NEAR = typeof location !== 'undefined' && /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[|[^.]+$|.*\.local$)/.test(location.hostname);
+/** Is there a party to join? { base, plain, safe, … } or null. */
+export async function findParty() {
+  const tries = [location.origin], safe = location.protocol === 'https:'; if (NEAR && !/:879[01]$/.test(location.host)) tries.push(`${location.protocol}//${location.hostname}:${safe ? 8791 : 8790}`);
+  for (const base of tries) try { const c = new AbortController(), t = setTimeout(() => c.abort(), 2500), r = await fetch(base + '/api/party', { cache: 'no-store', signal: c.signal }); clearTimeout(t); const j = await r.json(); if (j.hearthmarch) return { ...j, base }; } catch { /* nobody there */ }
+  return null;
+}
+/** who: { key, name, realm }. on.<message>(m) are the ears: room, go, say, news, still, bye, full, rtc, vox; on.lost(), on.back(). */
+export function createNet(base, who) {
+  const on = {}; let ws = null, stream = null, quiet = false, up = false, done = false, tries = 0, seen = 0, turns = [], next = 0, id = null, want = 1.6, box = [], posting = false, still = false;
+  const hello = () => ({ t: 'hello', key: who.key, name: who.name, realm: who.realm, have: id ? next : -1, id });
+  function fill(m) { const log = new Map(m.log); for (let n = m.from; n < m.turn; n++) turns.push(log.get(n) || NONE); next = m.turn; still = !!m.still; }
+  function hear(m) {
+    seen = performance.now(); if (m.t === 'turn') { if (m.n === next) { turns.push(m.c || NONE); next++; } else if (m.n > next) again(); return; }
+    if (m.t === 'go') { if (m.id === id && m.from === next) { fill(m); on.still?.({ by: m.still }); return; } id = m.id; turns = []; fill(m); on.go?.(m); on.still?.({ by: m.still }); return; }
+    if (m.t === 'still') still = !!m.by; if (m.t === 'full' || m.t === 'bye') { done = true; shut(); } on[m.t]?.(m);
+  }
+  const opened = () => { up = true; seen = performance.now(); if (tries) on.back?.(); tries = 0; };
+  function shut() { up = false; if (ws) { const w = ws; ws = null; w.onclose = w.onmessage = w.onerror = null; try { w.close(); } catch { /* gone */ } } if (stream) { const s = stream; stream = null; s.abort(); } }
+  /** Drops the line and calls again, asking only for the turns that are missing. */
+  function again() { if (done) return; const was = up; shut(); if (was || !tries) on.lost?.(); const k = ++tries; setTimeout(() => { if (!done && !up && k === tries) dial(); }, Math.min(3000, 250 * k)); }
+  function dial() { if (quiet) return listen(); let ok = false; const w = ws = new WebSocket(base.replace(/^http/, 'ws') + '/ws'), t = setTimeout(() => { if (!ok && ws === w) { quiet = base.startsWith('https') && tries < 3; again(); } }, 5000); w.onopen = () => { ok = true; clearTimeout(t); w.send(JSON.stringify(hello())); opened(); }; w.onmessage = (e) => { if (ws === w) hear(JSON.parse(e.data)); }; w.onclose = w.onerror = () => { clearTimeout(t); if (ws !== w) return; if (!ok && base.startsWith('https')) quiet = !quiet; again(); }; }
+  async function listen() { const c = stream = new AbortController(); try { const r = await fetch(base + '/api/listen', { method: 'POST', body: JSON.stringify(hello()), signal: c.signal, cache: 'no-store' }); if (!r.ok || !r.body) throw new Error('no line'); opened(); const d = new TextDecoder(), rd = r.body.getReader(); let rest = ''; for (;;) { const { value, done: end } = await rd.read(); if (end) break; const parts = (rest + d.decode(value, { stream: true })).split('\n'); rest = parts.pop(); for (const p of parts) if (p && stream === c) hear(JSON.parse(p)); } } catch { /* below */ } if (stream === c) { if (!up) quiet = false; again(); } }
+  async function post() { if (posting) return; posting = true; while (box.length && up && quiet) { const list = box.splice(0, 100); try { const r = await fetch(base + '/api/tell', { method: 'POST', body: JSON.stringify({ key: who.key, list }) }); if (r.status === 410) again(); } catch { box = [...list, ...box].slice(0, 200); await wait(400); } await wait(15); } posting = false; }
+  const watch = setInterval(() => { const dt = performance.now() - seen; if (up && id && !still && dt > 7000 && !document.hidden) { id && again(); } }, 1000), look = () => { if (!document.hidden && up) { const at = seen; api.send({ t: 'ping', at: Date.now() }); setTimeout(() => { if (up && seen === at) again(); }, 2500); } }; document.addEventListener('visibilitychange', look);
+  const api = {
+    on, base, get up() { return up; }, get quiet() { return quiet; }, get still() { return still; }, open: dial,
+    send(m) { if (!up) return false; if (quiet) { box.push(m); post(); } else if (ws?.readyState === 1) ws.send(JSON.stringify(m)); return true; },
+    /** The match is over for this device: the next one starts from a clean page. */
+    forget() { id = null; turns = []; next = 0; },
+    close() { if (done && !up) return; api.send({ t: 'quit' }); done = true; clearInterval(watch); document.removeEventListener('visibilitychange', look); setTimeout(shut, 120); },
+    /** What the match needs: turns, a little patience when they come unevenly, and a gentle hurry when too many wait. */
+    link: { alone: false, send(c) { api.send({ t: 'cmd', c }); }, next() { const c = turns.shift(); if (!c) { if (!still) want = Math.min(4, want + 0.35); return null; } want = Math.max(1.2, want - 0.002); return c; }, behind: () => turns.length, pace: () => (still ? 1 : turns.length > want + 8 ? 2.5 : turns.length > want + 3 ? 1.3 : turns.length > want + 1 ? 1.06 : turns.length < want - 1 ? 0.94 : 1), check(tick, h) { api.send({ t: 'sum', tick, h }); } },
+  };
+  return api;
+}
