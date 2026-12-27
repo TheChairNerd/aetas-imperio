@@ -1,0 +1,149 @@
+[
+{
+"name": "st5steel",
+"key": "steel",
+"a": 5,
+"r": "eu",
+"bare": true
+},
+{
+"name": "st5plant",
+"key": "plant",
+"a": 5,
+"r": "eu",
+"bare": true
+},
+{
+"name": "st5c0",
+"key": "cottage",
+"a": 5,
+"r": "eu",
+"v": 0
+},
+{
+"name": "st5c1",
+"key": "cottage",
+"a": 5,
+"r": "eu",
+"v": 1
+},
+{
+"name": "st5c2",
+"key": "cottage",
+"a": 5,
+"r": "eu",
+"v": 2
+},
+{
+"name": "co6steel",
+"key": "steel",
+"a": 6,
+"l": "co",
+"bare": true
+},
+{
+"name": "co6plant",
+"key": "plant",
+"a": 6,
+"l": "co",
+"bare": true
+},
+{
+"name": "sp8fmcastle",
+"key": "keep",
+"a": 8,
+"l": "fm",
+"bare": true
+},
+{
+"name": "sp8fmfc",
+"key": "market",
+"a": 8,
+"l": "fm",
+"bare": true
+},
+{
+"name": "sp8fmc0",
+"key": "cottage",
+"a": 8,
+"l": "fm",
+"v": 0
+},
+{
+"name": "sp8fmc1",
+"key": "cottage",
+"a": 8,
+"l": "fm",
+"v": 1
+},
+{
+"name": "sp8fmc2",
+"key": "cottage",
+"a": 8,
+"l": "fm",
+"v": 2
+},
+{
+"name": "sp8wscastle",
+"key": "keep",
+"a": 8,
+"l": "ws",
+"bare": true
+},
+{
+"name": "sp8wsfc",
+"key": "market",
+"a": 8,
+"l": "ws",
+"bare": true
+},
+{
+"name": "sp8wsc0",
+"key": "cottage",
+"a": 8,
+"l": "ws",
+"v": 0
+},
+{
+"name": "sp8wsc1",
+"key": "cottage",
+"a": 8,
+"l": "ws",
+"v": 1
+},
+{
+"name": "sp8wsc2",
+"key": "cottage",
+"a": 8,
+"l": "ws",
+"v": 2
+},
+{
+"name": "kp3as",
+"key": "keep",
+"a": 3,
+"r": "as",
+"bare": true
+},
+{
+"name": "ab3as",
+"key": "abbey",
+"a": 3,
+"r": "as",
+"bare": true
+},
+{
+"name": "kp3me",
+"key": "keep",
+"a": 3,
+"r": "me",
+"bare": true
+},
+{
+"name": "ab3me",
+"key": "abbey",
+"a": 3,
+"r": "me",
+"bare": true
+}
+]

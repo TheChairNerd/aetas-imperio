@@ -8,6 +8,7 @@ import { firstHouses } from './view/town.js';
 import { createPortraits } from './view/portraits.js';
 import { createMatch } from './match.js';
 import { createStreet } from './view/street.js';
+import { journeyBar } from './ui/journey.js';
 import { createMenus, newBot, newSeed } from './ui/menu.js';
 import { localLink } from './net/link.js';
 import { createEditor } from './ui/editor.js';
@@ -31,7 +32,7 @@ function tick() { const t = performance.now(), dt = Math.min(0.25, (t - last) / 
 let coming = null;
 function scenery() { if (back && !back.stopped) return Promise.resolve(back); return (coming ||= createStreet({ stage, sound }).then((s) => { if (now) { s.stop(); return null; } last = performance.now(); Object.assign(window, { street: s, stage }); return (back = s); }, (e) => { console.warn('No street', e); return null; }).finally(() => { coming = null; })); }
 
-function front() { sound.scene('title'); now?.stop(); now = null; const page = menus.title({ solo, friends, editor, foot: `${stage.kind} · ${location.hostname}` }); scenery().then((s) => { if (s && page.isConnected) { page.classList.add('street'); s.show(page); } }); }
+function front() { sound.scene('title'); now?.stop(); now = null; const page = menus.title({ solo, friends, editor, foot: `${stage.kind} · ${location.hostname}` }); scenery().then((s) => { if (s && page.isConnected) { page.classList.add('street'); page.append(journeyBar(s, sound)); s.show(page); } }); }
 const fresh = () => ({ map: 'twinbanks', size: 'medium', mode: 'conquest', seed: newSeed(), land: null, limit: 150, age: 1, last: 8, winter: null, seats: [{ name: me.name, realm: me.realm, team: 0, ai: null, me: true, boss: true }, newBot(0, 1)] });
 let room = null;
 function solo() {

@@ -102,9 +102,15 @@ Everything else is modelled in detail once, lit in Blender, and the light and de
   picture on a relief that has real depth, photographed from eight sides: only the side the camera looks from is loaded, the next one when somebody turns the view. Measured against light 3D trees: 160 times fewer triangles
   and about a tenth of the drawing time, for more picture memory. Tried on soldiers and buildings as well: soldiers looked melted and
   buildings cost nothing to begin with, so both stay 3D (`impostors.html` shows the trial, `lab.html` the numbers).
-- **The street** on the title screen (`streetkit.py`, `street.py`, `signs.py` → `streetpack.py`; all of it: `sh tools/art/street.sh`): rendered
-  once as separate light from sun, sky and lamps, laid on a relief. So the hour follows the device's clock, winter brings snow, and
-  the people walking there are the game's own. `?hour=19` and `?season=winter` fix both for a look.
+- **The street** on the title screen (`streetkit.py`, `street.py`, `signs.py` → `streetpack.py pack`): rendered once as separate light from
+  sun, sky and lamps, laid on a relief. So hour and season can change over it, and the people walking there are the game's own.
+- **The journey** behind the menu: the same lane in thirteen streets, from the village over three lands, the Steam Age and the three governments to the
+  colony, and back with the end of the world. `src/view/epochs.js` is the timetable (which street, hour, season, people and caption; no drawing),
+  `src/view/street.js` shows it, `src/ui/journey.js` is the bar with the ages and the choice. The next street loads while the present one stands; then a front
+  comes down the lane, takes the old street apart brick by brick and raises the new one behind it. A fifth picture per street says where snow lies and
+  what is a leaf. Devices that ask for less motion get a soft fade instead; the bar has a switch. The houses are built by the game's own block kit
+  (`epochblocks.mjs`) and dressed in Blender (`epochs*.py`, `epochkit.py`, `facades.py`): `sh tools/art/epochs.sh`, then `streetpack.py epochs`.
+  For a look: `?street=spc_ws` stays in one street, `?hour=19` and `?season=winter` fix the light, `?motion=full` or `calm` the change.
 - The player's colour is a mask in the picture, so one bake serves all eight sides.
 - **Memory:** whatever only one match needs is given back when it ends (`dispose` in `view.js`, `stop` in `street.js`). A new picture made for a
   match has to be freed there too, or a tablet gives up after a few matches.

@@ -1,6 +1,7 @@
 """Turns the raw renders of street.py into what the game loads, or into a finished picture to look at.
   python -B tools/art/streetpack.py look <raw npz> <out.jpg> [day|eve|night]
-  python -B tools/art/streetpack.py pack <raw folder> <public folder>"""
+  python -B tools/art/streetpack.py pack <raw folder> <public folder>
+  python -B tools/art/streetpack.py epochs <raw folder> <public folder> <name ...>      the later streets; adds them to street.json"""
 import sys, os, json
 from math import ceil as math_ceil
 import numpy as np
@@ -29,22 +30,48 @@ def sheet(d, a, cell):
         if not bad.any(): break
         q = np.pad(g, 1, constant_values=np.inf); n = np.stack([q[:-2, 1:-1], q[2:, 1:-1], q[1:-1, :-2], q[1:-1, 2:]]); f = np.where(np.isfinite(n), n, -np.inf).max(0); g = np.where(bad & np.isfinite(f), f, g)
     return nx, ny, np.nan_to_num(g, posinf=3000.0)
-if sys.argv[1] == 'pack':
-    RAW, PUB = sys.argv[2:4]; os.makedirs(PUB + '/street', exist_ok=True); meta = dict(enc={k: v[:2] for k, v in ENC.items()}, views={}); total = 0
-    for view in ('wide', 'tall'):
-        info = json.load(open(f'{RAW}/{view}.json')); meta['views'][view] = {k: info[k] for k in ('fov', 'eye', 'look', 'aspect')}; [meta.__setitem__(k, info[k]) for k in ('smoke', 'ropes', 'lane', 'lamps')]
-        for season in ('', '-snow'):
-            if not os.path.exists(f'{RAW}/{view}{season}.npz'): continue
-            z = np.load(f'{RAW}/{view}{season}.npz'); raw = b''; parts = {}
+def layer_of(z, layer):
+    """What of a layer is worth keeping: its box, how solid it is, how far, how much it sways."""
+    a = np.clip(z[f'{layer}-sky'][..., 3].astype(np.float32), 0, 1); H, W = a.shape; y0, y1, x0, x1 = 0, H, 0, W; cell = 8
+    if layer == 'front': ys, xs = np.nonzero(a > 0.004); c = lambda v, up: int(math_ceil(v / cell) * cell) if up else int(v // cell * cell); y0, y1, x0, x1 = c(ys.min(), 0), min(H, c(ys.max() + 1, 1)), c(xs.min(), 0), min(W, c(xs.max() + 1, 1))
+    return np.s_[y0:y1, x0:x1], (y0, y1, x0, x1), a, cell
+def soften(s, n=3):
+    for _ in range(n): s = (s + np.roll(s, 1, 0) + np.roll(s, -1, 0) + np.roll(s, 1, 1) + np.roll(s, -1, 1)) / 5
+    return s
+def half(a): h, w = a.shape[0] // 2 * 2, a.shape[1] // 2 * 2; a = a[:h, :w]; return (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
+def seen(info, z):
+    """The lamps the camera can see, the strongest first: they get a glow in the air."""
+    f = np.array(info['look'], float) - info['eye']; f /= np.linalg.norm(f); r = np.cross(f, [0, 1, 0]); r /= np.linalg.norm(r); u = np.cross(r, f); H, W = z['back-data'].shape[:2]; tan = np.tan(np.radians(info['fov']) / 2); out = []
+    for x, yy, zz, s, *c in info['lamps']:
+        q = np.array([x, yy, zz]) - info['eye']; d = q @ f
+        if d < 0.5 or d > 80: continue
+        px, py = int((q @ r / d / tan / (W / H) + 1) / 2 * W), int((1 - q @ u / d / tan) / 2 * H)
+        if not (0 <= px < W and 0 <= py < H): continue
+        near = min((v for v in (z['front-data'][py, px, 0], z['back-data'][py, px, 0]) if v > 0.1), default=1e9)
+        if near > d - 0.55: out.append((s / d, [round(float(v), 2) for v in (x, yy, zz, min(s, 2.5), *(c or (1.0, 0.62, 0.28)))]))
+    return [v for _, v in sorted(out, key=lambda q: -q[0])[:44]]
+FINE = dict(sun=86, sky=86, lamp=85)
+if sys.argv[1] == 'epochs':
+    from concurrent.futures import ThreadPoolExecutor
+    RAW, PUB = sys.argv[2:4]; path = f'{PUB}/street/street.json'; meta = json.load(open(path)); E = meta.setdefault('epochs', {}); os.makedirs(PUB + '/street', exist_ok=True)
+    for name in sys.argv[4:]:
+        first = name.startswith('medieval'); e = E.setdefault(name, dict(views={})); size = 0
+        for view in ('wide', 'tall'):
+            f = f'{RAW}/{view}{name[8:]}' if first else f'{RAW}/{name}-{view}'
+            if not os.path.exists(f + '.npz'): continue
+            info = json.load(open(f.replace('-snow', '') + '.json')); z = {k: v for k, v in np.load(f + '.npz').items()}; raw = b''; parts = {}; jobs = []
             for layer in ('back', 'front'):
-                a = np.clip(z[f'{layer}-sky'][..., 3].astype(np.float32), 0, 1); H, W = a.shape; y0, y1, x0, x1 = 0, H, 0, W; cell = 8
-                if layer == 'front': ys, xs = np.nonzero(a > 0.004); c = lambda v, up: int(math_ceil(v / cell) * cell) if up else int(v // cell * cell); y0, y1, x0, x1 = c(ys.min(), 0), min(H, c(ys.max() + 1, 1)), c(xs.min(), 0), min(W, c(xs.max() + 1, 1))
-                box = np.s_[y0:y1, x0:x1]; al = a[box]; d = z[f'{layer}-data'][..., 0][box]; sway = z[f'{layer}-data'][..., 1][box]
-                for n in ('sun', 'sky', 'lamp'): total += save(enc(z[f'{layer}-{n}'][..., :3][box].astype(np.float32), n), f'{PUB}/street/{view}{season}-{layer}-{n}.webp', ENC[n][2])
-                haze = 1 - np.exp(-np.maximum(d - 25, 0) / 2600); soft = sway.copy()
-                for _ in range(3): soft = (soft + np.roll(soft, 1, 0) + np.roll(soft, -1, 0) + np.roll(soft, 1, 1) + np.roll(soft, -1, 1)) / 5
-                total += save((np.stack([haze, soft, al], -1) * 255 + 0.5).astype(np.uint8), f'{PUB}/street/{view}{season}-{layer}-data.webp', 92); nx, ny, g = sheet(d, al, cell); parts[layer] = dict(at=len(raw), nx=nx, ny=ny, x0=x0 / W, x1=x1 / W, y0=y0 / H, y1=y1 / H, W=x1 - x0, H=y1 - y0); raw += (65535 * np.sqrt(np.clip(2.0 / g, 0, 1)) + 0.5).astype('<u2').tobytes()
-            open(f'{PUB}/street/{view}{season}.bin', 'wb').write(raw); total += len(raw); meta['views'][view]['layers' + season] = parts; print(view + season, {k: (v['W'], v['H'], v['nx'] * v['ny'] * 2) for k, v in parts.items()})
+                box, (y0, y1, x0, x1), a, cell = layer_of(z, layer); H, W = a.shape; al = a[box]; D = z[f'{layer}-data'][box]; d, sway = D[..., 0], D[..., 1]; to = f'{PUB}/street/{name}-{view}-{layer}'
+                for n in ('sun', 'sky', 'lamp'): jobs.append((enc(z[f'{layer}-{n}'][..., :3][box].astype(np.float32), n), f'{to}-{n}.webp', FINE[n]))
+                haze = 1 - np.exp(-np.maximum(d - 25, 0) / 2600); jobs.append(((np.stack([haze, soften(sway.copy()), al], -1) * 255 + 0.5).astype(np.uint8), f'{to}-data.webp', 88))
+                leaf = (sway >= 0.5).astype(np.float32); jobs.append(((np.clip(np.stack([half(soften(np.clip(D[..., 3], 0, 1).copy(), 1)), half(np.sqrt(np.clip(D[..., 2], 0, 1))), half(leaf)], -1), 0, 1) * 255 + 0.5).astype(np.uint8), f'{to}-snow.webp', 84))
+                nx, ny, g = sheet(d, al, cell); parts[layer] = dict(at=len(raw), nx=nx, ny=ny, x0=x0 / W, x1=x1 / W, y0=y0 / H, y1=y1 / H, W=x1 - x0, H=y1 - y0); raw += (65535 * np.sqrt(np.clip(2.0 / g, 0, 1)) + 0.5).astype('<u2').tobytes()
+            with ThreadPoolExecutor(6) as P: size += sum(P.map(lambda j: save(*j), jobs))
+            open(f'{PUB}/street/{name}-{view}.bin', 'wb').write(raw); size += len(raw); e['views'][view] = dict(layers=parts, lamps=seen(info, z)); e['smoke'] = info['smoke']; e['ropes'] = info['ropes']; print(name, view, W, H, len(e['views'][view]['lamps']), 'lamps seen', round(size / 1e6, 2), 'MB', flush=True)
+        json.dump(meta, open(path, 'w'), separators=(',', ':'))
+if sys.argv[1] == 'pack':
+    RAW, PUB = sys.argv[2:4]; os.makedirs(PUB + '/street', exist_ok=True); path = f'{PUB}/street/street.json'; old = json.load(open(path)) if os.path.exists(path) else {}; meta = dict(enc={k: v[:2] for k, v in ENC.items()}, views={}, epochs=old.get('epochs', {})); total = 0
+    for view in ('wide', 'tall'): info = json.load(open(f'{RAW}/{view}.json')); meta['views'][view] = {k: info[k] for k in ('fov', 'eye', 'look', 'aspect')}; meta['lane'] = info['lane']
     # the signs on one sheet
     z, info = np.load(f'{RAW}/signs.npz'), json.load(open(f'{RAW}/signs.json')); W = 2048; at, x, y, row = {}, 0, 0, 0
     for k in sorted(info, key=lambda k: -info[k]['px'][1]):

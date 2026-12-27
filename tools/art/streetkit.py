@@ -74,11 +74,13 @@ vl = bpy.context.view_layer; vl.use_pass_z = True; sc.render.image_settings.file
 PIC = dict(stone=('ground/rock_color.jpg', 1.0, 0.75, 0.10, 0.5, 0.30, 0.78), plaster=('whitewash-wall/color.jpg', 1.0, 1.7, 0.0, 0.25, 0.34, 0.92), wood=('dock/wood-weathered/color.jpg', 1.0, 0.9, 0.25, 0.45, 0.26, 0.66), clay=('corten/color.jpg', 0.6, 0.75, 0.10, 0.2, 0.40, 0.74), straw=('dock/cedar-grain/color.jpg', 1.0, 0.6, 0.0, 0.0, 0.30, 0.9), felt=('wool-grey/color.jpg', 1.0, 0.7, 0.0, 0.1, 0.3, 0.95), cloth=('linen-grey/color.jpg', 1.6, 0.9, 0.0, 0.15, 0.10, 0.95), iron=('bronze-dark/color.jpg', 1.0, 0.5, 0.0, 0.05, 0.30, 0.50), soil=('gravel-white/color.jpg', 1.0, 0.8, 0.0, 0.5, 0.60, 0.9), gold=('bronze-dark/color.jpg', 1.0, 0.35, 0.0, 0.05, 0.25, 0.34), rope=('dock/rope-manila/color.jpg', 0.5, 0.8, 0.0, 0.1, 0.2, 0.9), paint=('dock/cedar-grain/color.jpg', 1.0, 0.9, 0.0, 0.2, 0.26, 0.58), cobble=('ground/rock_color.jpg', 1.0, 0.95, 0.10, 0.6, 0.35, 0.55), steel=('bronze-dark/color.jpg', 1.0, 0.3, 0.0, 0.05, 0.2, 0.30))
 images = {}
 def picture(f):
-    if f not in images: im = bpy.data.images.load(f'{SRC}/{f}'); im.colorspace_settings.name = 'sRGB'; a = np.empty(im.size[0] * im.size[1] * im.channels, np.float32); im.pixels.foreach_get(a); a = a.reshape(-1, im.channels)[::37, :3]; m = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4).mean(0); images[f] = (im, m)
+    if f not in images: im = bpy.data.images.load(f if ':' in f else f'{SRC}/{f}'); im.colorspace_settings.name = 'sRGB'; a = np.empty(im.size[0] * im.size[1] * im.channels, np.float32); im.pixels.foreach_get(a); a = a.reshape(-1, im.channels)[::37, :3]; m = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4).mean(0); images[f] = (im, m)
     return images[f]
-GLOW, MAT, MODE = [], [], []; SWAY = dict(leaf=1.0, petal=1.0, cloth=0.35, rope=0.3)
+EDGE = {}; METAL = dict(iron=0.7, gold=0.9, steel=0.9); GLOW, MAT, MODE = [], [], []; SWAY = dict(leaf=1.0, petal=1.0, cloth=0.35, rope=0.3)
 def surface(name):
-    m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; N = t.nodes.new; K = t.links.new; b = t.nodes['Principled BSDF']; out = t.nodes['Material Output']; at = N('ShaderNodeAttribute'); at.attribute_name = 'paint'; c = at.outputs['Color']; geo = N('ShaderNodeNewGeometry'); P = geo.outputs['Position']
+    m = bpy.data.materials.new(name); m.use_nodes = True; skin(m, name); m.cycles.emission_sampling = 'AUTO' if name in ('glow', 'glass') else 'NONE'; return m  # only lamps are searched for light
+def skin(m, name):
+    t = m.node_tree; N = t.nodes.new; K = t.links.new; b = t.nodes['Principled BSDF']; out = t.nodes['Material Output']; at = N('ShaderNodeAttribute'); at.attribute_name = 'paint'; c = at.outputs['Color']; geo = N('ShaderNodeNewGeometry'); P = geo.outputs['Position']
     def ma(op, a, b_=None, clamp=False):
         n = N('ShaderNodeMath'); n.operation = op; n.use_clamp = clamp
         for i, v in enumerate((a, b_)):
@@ -102,8 +104,11 @@ def surface(name):
         s = ma('MAXIMUM', ma('ADD', ma('MULTIPLY', ma('SUBTRACT', noise(0.9, 6), 0.5), stain * 3.6), 1.0), 0.45); c = mix('MULTIPLY', 1.0, c, grey(s)); fine = noise(9, 5)
         if name in ('stone', 'clay', 'cobble'): mo = ma('MULTIPLY', ma('MULTIPLY', ma('SUBTRACT', noise(2.3, 5), 0.54), 6.0, True), ma('ADD', ma('MULTIPLY', up, 0.5), 0.35, True), True); c = mix('MIX', ma('MULTIPLY', mo, 0.42 if name != 'cobble' else 0.24), c, mix('MULTIPLY', 1.0, (0.15, 0.18, 0.05), grey(s)))
         bn = N('ShaderNodeBump'); bn.inputs['Strength'].default_value = bump; bn.inputs['Distance'].default_value = 0.012; K(ma('ADD', bw.outputs[0], ma('MULTIPLY', fine, 0.5)), bn.inputs['Height']); K(bn.outputs[0], b.inputs['Normal'])
+        if name in EDGE:
+            bv = N('ShaderNodeBevel'); bv.samples = 6; bv.inputs[0].default_value = EDGE[name][0]; K(bv.outputs[0], bn.inputs['Normal']); ao = N('ShaderNodeAmbientOcclusion'); ao.samples = 6; ao.inputs['Distance'].default_value = 0.55; dirt = EDGE[name][1]; c = mix('MULTIPLY', ma('MULTIPLY', ma('SUBTRACT', 1.0, ao.outputs['AO']), ma('ADD', ma('MULTIPLY', noise(3.0, 5), 1.2), 0.3), True), c, (1 - dirt, 1 - dirt * 1.06, 1 - dirt * 1.12))
+            run = N('ShaderNodeMapping'); run.inputs['Scale'].default_value = (2.6, 2.6, 0.16); K(P, run.inputs[0]); rn = N('ShaderNodeTexNoise'); rn.inputs['Scale'].default_value = 1.7; rn.inputs['Detail'].default_value = 5; K(run.outputs[0], rn.inputs['Vector']); c = mix('MULTIPLY', ma('MULTIPLY', ma('MULTIPLY', ma('SUBTRACT', rn.outputs[0], 0.55), 5.0, True), dirt * (0.0 if name in ('road', 'pave', 'lawn') else 0.9)), c, (0.55, 0.50, 0.44))
         if name == 'cobble': wet = ma('MULTIPLY', ma('SUBTRACT', noise(0.55, 3), 0.42), 5.0, True); K(ma('SUBTRACT', 0.72, ma('MULTIPLY', wet, 0.42)), b.inputs['Roughness']); c = mix('MULTIPLY', ma('MULTIPLY', wet, 0.45), c, (0.55, 0.55, 0.58)); b.inputs['Specular IOR Level'].default_value = 0.5
-        if name in ('iron', 'gold', 'steel'): b.inputs['Metallic'].default_value = {'iron': 0.7, 'gold': 0.9, 'steel': 0.9}[name]
+        if name in METAL: b.inputs['Metallic'].default_value = METAL[name]
         if name == 'plaster': low = ma('MULTIPLY', ma('SUBTRACT', noise(3.1, 6), 0.5), 0.7); c = mix('MULTIPLY', ma('ADD', low, 0.10, True), c, (0.62, 0.52, 0.40))
     if name == 'cloth': te = N('ShaderNodeAttribute'); te.attribute_name = 'team'; c = mix('MULTIPLY', te.outputs['Fac'], c, (0.50, 0.045, 0.04))
     if name == 'dark': c = mix('MULTIPLY', 1.0, c, (0.7, 0.7, 0.7))
@@ -119,7 +124,16 @@ def surface(name):
     if name in ('leaf', 'petal', 'cloth'): tr = N('ShaderNodeBsdfTranslucent'); K(c, tr.inputs[0]); mx = N('ShaderNodeMixShader'); mx.inputs[0].default_value = {'leaf': 0.38, 'petal': 0.4, 'cloth': 0.32}[name]; K(last, mx.inputs[1]); K(tr.outputs[0], mx.inputs[2]); last = mx.outputs[0]; b.inputs['Roughness'].default_value = 0.55 if name == 'leaf' else rough
     if name in ('glow', 'glass'):
         em = N('ShaderNodeEmission'); K(at.outputs['Color'], em.inputs[0]); em.inputs[1].default_value = 0; ad = N('ShaderNodeAddShader'); b.inputs['Base Color'].default_value = (0.02, 0.024, 0.028, 1); [t.links.remove(l) for l in list(b.inputs['Base Color'].links)]; b.inputs['Roughness'].default_value = 0.08; b.inputs['Specular IOR Level'].default_value = 0.8; K(last, ad.inputs[0]); K(em.outputs[0], ad.inputs[1]); last = ad.outputs[0]; GLOW.append((em, 9.0 if name == 'glow' else 1.5))
-    mode = N('ShaderNodeValue'); mode.outputs[0].default_value = 0; cd = N('ShaderNodeCameraData'); cv = N('ShaderNodeCombineXYZ'); K(cd.outputs['View Z Depth'], cv.inputs[0]); cv.inputs[1].default_value = SWAY.get(name, 0.0); ed = N('ShaderNodeEmission'); K(cv.outputs[0], ed.inputs[0]); mz = N('ShaderNodeMixShader'); K(mode.outputs[0], mz.inputs[0]); K(last, mz.inputs[1]); K(ed.outputs[0], mz.inputs[2]); K(mz.outputs[0], out.inputs[0]); MODE.append(mode); return m
+    return told(t, name, last, out, c, up, noise, ma)
+def told(t, name, last, out, c, up, noise, ma):
+    """In the 'data' light a surface tells how far it is, how much the wind moves it and how bright its paint is; in the 'snow' light how soon snow stays on it."""
+    N = t.nodes.new; K = t.links.new; mode = N('ShaderNodeValue'); mode.outputs[0].default_value = 0; dead = name in ('glow', 'glass', 'pane', 'lit', 'see'); cd = N('ShaderNodeCameraData'); cv = N('ShaderNodeCombineXYZ'); K(cd.outputs['View Z Depth'], cv.inputs[0]); cv.inputs[1].default_value = SWAY.get(name, 0.0); lum = N('ShaderNodeRGBToBW'); K(c, lum.inputs[0]); cv.inputs[2].default_value = 0.5
+    if not dead: K(lum.outputs[0], cv.inputs[2])
+    lie = ma('DIVIDE', ma('SUBTRACT', ma('ADD', up if name != 'land' else ma('POWER', ma('MAXIMUM', up, 0.0), 0.5), ma('MULTIPLY', ma('SUBTRACT', noise(5, 5), 0.5), 0.7)), 0.35), 0.9, True)
+    if name in ('cobble', 'soil', 'road', 'pave'): lie = ma('MULTIPLY', lie, ma('ADD', ma('MULTIPLY', ma('MULTIPLY', ma('SUBTRACT', noise(0.8, 5), 0.46), 5.0, True), 0.62), 0.38))
+    cw = N('ShaderNodeCombineXYZ'); cw.inputs[0].default_value = 0.0
+    if not dead: K(lie, cw.inputs[0])
+    two = N('ShaderNodeMix'); two.data_type = 'RGBA'; K(ma('GREATER_THAN', mode.outputs[0], 1.5), two.inputs[0]); K(cv.outputs[0], two.inputs[6]); K(cw.outputs[0], two.inputs[7]); two.clamp_result = False; ed = N('ShaderNodeEmission'); K(two.outputs[2], ed.inputs[0]); mz = N('ShaderNodeMixShader'); K(ma('MINIMUM', mode.outputs[0], 1.0), mz.inputs[0]); K(last, mz.inputs[1]); K(ed.outputs[0], mz.inputs[2]); K(mz.outputs[0], out.inputs[0]); MODE.append(mode); return t
 MAT = [surface(n) for n in W.MATS]
 def detailed(k, name):
     n = 0; Vs, Fs = [], []
@@ -130,13 +144,14 @@ def detailed(k, name):
 
 # -- light --
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; nt = w.node_tree; bg = nt.nodes['Background']; tc = nt.nodes.new('ShaderNodeTexCoord'); sx = nt.nodes.new('ShaderNodeSeparateXYZ'); mr = nt.nodes.new('ShaderNodeValToRGB'); nt.links.new(tc.outputs['Generated'], sx.inputs[0]); nt.links.new(sx.outputs[2], mr.inputs[0]); nt.links.new(mr.outputs[0], bg.inputs[0]); e = mr.color_ramp.elements; e[0].position = 0.0; e[0].color = (1.05, 1.02, 0.98, 1); e[1].position = 0.75; e[1].color = (0.42, 0.62, 1.0, 1); q = e.new(0.22); q.color = (0.74, 0.86, 1.0, 1)
-TAG = VIEW + ('-snow' if SNOW else '') + '-'
+TAG = VIEW + ('-snow' if SNOW else '') + '-' + os.environ.get('EPOCH', '') + f'{os.getpid()}-'
 def look_from(fov, eye, at, wide, tall):
     c = bpy.data.cameras.new('cam'); cam = bpy.data.objects.new('cam', c); sc.collection.objects.link(cam); sc.camera = cam; c.sensor_fit = 'VERTICAL'; c.angle_y = math.radians(fov); cam.location = g2b(eye); cam.rotation_euler = Vector(g2b(eye - at)).to_track_quat('Z', 'Y').to_euler(); c.clip_start = 0.05; c.clip_end = 9000; sc.render.resolution_y = tall; sc.render.resolution_x = wide; return cam
 def data(tag):
-    """Distance and sway, one clean sample a pixel."""
-    for m in MODE: m.outputs[0].default_value = 1
-    s0, w0, c0 = sc.cycles.samples, sc.cycles.filter_width, sc.cycles.sample_clamp_indirect; sc.cycles.samples = 1; sc.cycles.use_denoising = False; sc.cycles.pixel_filter_type = 'BOX'; sc.cycles.filter_width = 0.01; a = shot(tag + 'data'); sc.cycles.samples = s0; sc.cycles.use_denoising = True; sc.cycles.pixel_filter_type = 'BLACKMAN_HARRIS'; sc.cycles.filter_width = w0
+    """Distance, sway, brightness of the paint, and how soon snow lies: one clean sample a pixel."""
+    s0, w0 = sc.cycles.samples, sc.cycles.filter_width; sc.cycles.samples = 1; sc.cycles.use_denoising = False; sc.cycles.pixel_filter_type = 'BOX'; sc.cycles.filter_width = 0.01; got = []
+    for mode, n in ((1, 'data'), (2, 'snow')): [m.outputs[0].__setattr__('default_value', mode) for m in MODE]; got.append(shot(tag + n))
+    sc.cycles.samples = s0; sc.cycles.use_denoising = True; sc.cycles.pixel_filter_type = 'BLACKMAN_HARRIS'; sc.cycles.filter_width = w0
     for m in MODE: m.outputs[0].default_value = 0
-    return a[..., :2]
+    return np.concatenate([got[0][..., :3], got[1][..., :1]], -1)
 def shot(name): f = f'{OUTDIR}/{TAG}{name}.exr'; sc.render.filepath = f; t = time.time(); bpy.ops.render.render(write_still=True); im = bpy.data.images.load(f); a = np.empty(im.size[0] * im.size[1] * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(im.size[1], im.size[0], 4)[::-1].copy(); bpy.data.images.remove(im); os.remove(f); print(f'{name} {time.time() - t:.0f} s', flush=True); return a
