@@ -1,6 +1,6 @@
 // Every building of the plan as a block model: which function builds it, how many tiles it takes, and in which ages it looks new.
 // o = { a: age 1–8, r: region eu am as me, p: which of its two peoples 0 1, l: politics fm ws co, v: which house of several }.
-import { Painted, WEAR } from './livery.js'; import * as old from './old.js'; import * as homes from './homes.js'; import * as steam from './steam.js'; import * as late from './late.js'; import * as pol from './politics.js'; import { wonder } from './wonders.js'; import { relic } from './regimes.js'; import { rail } from './rail.js'; import { barbed } from './wire.js'; import { TEAM } from './teams.js'; import { dress, climb } from './dress.js'; import { tile } from './pieces.js';
+import { Painted, WEAR } from './livery.js'; import * as old from './old.js'; import * as homes from './homes.js'; import * as steam from './steam.js'; import * as late from './late.js'; import * as pol from './politics.js'; import { wonder } from './wonders.js'; import { relic } from './regimes.js'; import { rail } from './rail.js'; import { barbed } from './wire.js'; import { TEAM } from './teams.js'; import { dress, climb } from './dress.js'; import { tile } from './pieces.js'; import { ship, FLEET } from './ships.js'; import { hides, platform, rim, pit, leaf } from './bunker.js';
 export { shatter, ribs, heap } from './ruin.js';
 /** Regions up to the fourth age, regions once more in the Steam Age, politics after that. */
 const three = (one, two, three) => (k, o) => (o.a < 5 ? one : o.a < 6 ? two : three)(k, o);
@@ -19,7 +19,18 @@ export const BLOCKS = {
 };
 export const AFLOAT = ['harbour', 'fishtrap'];
 /** Builds one: { solid, clear, tris }. */
-export function block(key, o, team = TEAM[0]) { const k = new Painted(team, key === 'field', key === 'cottage' ? o.v || 0 : 0), q = { v: 0, p: 0, r: 'eu', l: 'fm', ...o }, [w, , fn, d = w] = BLOCKS[key]; k.late = q.a > 5; k.era = q; if (key === 'cottage' && q.v % 4 > 1 && !(q.l === 'co' && q.a > 5)) k.swap(); fn(k, q); k.straight(); if (!q.bare && q.m === undefined) climb(k, key, q); k.finish(); WEAR[key]?.(k, q.a, q.r, q.l); if (q.l === 'co' && q.a > 5) barbed(k, key, q.a, w, d); if (q.m !== undefined) tile(k, key, q, q.m); else if (!q.bare) dress(k, key, q, w, d); return k.done(); }
+export function block(key, o, team = TEAM[0]) {
+  const k = new Painted(team, key === 'field', key === 'cottage' ? o.v || 0 : 0), q = { v: 0, p: 0, r: 'eu', l: 'fm', ...o }, [w, , fn, d = w] = BLOCKS[key]; k.late = q.a > 5; k.era = q; if (flies(key, q)) return fly(k, key, q, w, d); if (q.part && q.part !== 'up') { q.part === 'rim' ? rim(k, key, w, d) : q.part === 'pit' ? pit(k, w, d) : leaf(k, key, w, d, q.part === 'leafb', q.v); return k.done(); }
+  if (key === 'cottage' && q.v % 4 > 1 && !(q.l === 'co' && q.a > 5)) k.swap(); fn(k, q); k.straight(); if (!q.bare && q.m === undefined) climb(k, key, q); k.finish(); WEAR[key]?.(k, q.a, q.r, q.l); const n0 = k.pos.length; if (q.l === 'co' && q.a > 5) barbed(k, key, q.a, w, d); const n1 = k.pos.length; if (q.m !== undefined) tile(k, key, q, q.m); else if (!q.bare) dress(k, key, q, w, d); if (q.part === 'up') { without(k, n0, n1); platform(k, w, d); } return k.done();
+}
+/** Takes out again what was only there to keep the ground free. */
+function without(k, a, b) { k.pos.splice(a, b - a); k.nor.splice(a, b - a); k.col.splice(a / 3 * 4, (b - a) / 3 * 4); k.pan.splice(a / 3 * 4, (b - a) / 3 * 4); }
+/** A building that is a ship: whole, or one of its parts. The pad is dressed as if the ship stood on it, and then the ship is taken away. */
+function fly(k, key, q, w, d) { ship(k, key, q, w); if (!q.part || q.part === 'ship') k.finish(); if (!q.bare && (!q.part || q.part === 'pad')) dress(k, key, q, w, d); if (k.past) without(k, 0, k.past); return Object.assign(k.done(), { jets: k.jets || [], gear: k.gear }); }
+/** What a building of the Space Age can do for itself: 'fly', 'mend', 'hide' or nothing. The Wonder, the old tower and the Doomsday Silo can do nothing, whoever owns them. */
+export const powerOf = ({ key, a, l }) => (a !== 8 || ['beacon', 'tower', 'silo', 'rail'].includes(key) ? '' : l === 'ws' ? 'mend' : l === 'fm' ? (FLEET.includes(key) ? 'fly' : '') : hides(key) ? 'hide' : '');
+/** The free market in the Space Age: its buildings are ships. */
+export const flies = (key, { a, l }) => a === 8 && l === 'fm' && FLEET.includes(key);
 /** The look of a building in an age that has none of its own: the last one before it, or else the first. */
 export const ageOf = (key, a) => { const all = BLOCKS[key][1]; return all.filter((q) => q <= a).pop() || all[0]; };
 /** What changes the look of a building in this age: 'region', 'line', 'both' or nothing. */

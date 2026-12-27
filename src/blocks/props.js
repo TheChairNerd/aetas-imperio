@@ -4,6 +4,7 @@ import { Painted } from './livery.js';
 import { THINGS } from './dress.js';
 import { dice } from './homes.js';
 import { cart, crate, barrel, wheel } from './parts.js';
+import { missile } from './late.js';
 const { PI, cos, sin, min } = Math, TAU = PI * 2;
 const BARK = '#5a4735/w', GREY = '#7d7466/w', OAK = '#7a5a38/w', DARK = '#4d3a28/w', STONE = '#8d877a/s', PALE = '#b3aa97/s', SANDY = '#c3a678/s', BONE = '#d9d0b8', MOSS = '#5f7d3a';
 const tuft = (k, x, z, s = 0.24, kind = 'grass', c = '#dfe8b0', n = 0) => k.plant('tuft', x, 0, z, kind, s, s * 0.9, c, n + x * 3), herb = (k, d, n, r, kind = 'grass', s = 0.22) => { for (let i = 0; i < n; i++) { const a = d(TAU), q = r * d.from(0.75, 1.15); tuft(k, cos(a) * q, sin(a) * q, s * d.from(0.8, 1.25), kind, undefined, i); } };
@@ -52,5 +53,10 @@ export const sceneryAge = (name) => ({ car: 6, gaslamp: 5, parkbench: 5, hydrant
 const STREET = { 3: 'signpost', 4: 'signpost', 5: 'gaslamp parkbench gaslamp', 6: 'gaslamp hydrant parkbench', 7: 'lamp parkbench planter', 8: { fm: 'lamp planter pod', ws: 'lamp planter parkbench', co: 'floodlight speaker' } };
 export function streetThings(a, l = 'fm') { const s = STREET[a]; return !s ? [] : (typeof s === 'string' ? s : s[l]).split(' '); }
 /** All names of props with a kind of their own for the map editor. */
-export const PROP = (key) => key.slice(2), isProp = (key) => key.startsWith('x.') && (Object.hasOwn(PROPS, key.slice(2)) || Object.hasOwn(THINGS, key.slice(2)));
-export function prop(q) { const name = PROP(q.key), k = new Painted(q.team || '#2f5fae'), mine = PROPS[name], v = q.v || 0, d = dice(v * 5.1 + name.length * 3.7 + name.charCodeAt(0)); k.era = { r: 'eu', ...q }; k.wild = new Map(); mine ? mine[1](k, { ...q, v }, d) : THINGS[name][1](k, d); return k.done(); }
+/** Helpers of buildings, not to be placed by hand: the little machine that mends the houses of the social democrats. */
+const HELPERS = { nuke: [0.5, (k, q) => missile(k, q.l)], mender: [0.3, (k) => {
+  k.lathe('#fbfcf8', 0, -0.06, 0, [[0.05, 0], [0.13, 0.03], [0.15, 0.08], [0.1, 0.14], [0, 0.17]], 14); k.cyl('team', 0, 0.0, 0, 0.152, 0.03, 0.152, 14); k.beam('#8cff9a/*', [0, 0.03, 0.12], [0, 0.03, 0.155], 0.045, 0.04, 10); for (const s of [-1, 1]) for (const t of [-1, 1]) { k.beam('#a9bdae', [s * 0.08, 0.04, t * 0.08], [s * 0.2, 0.06, t * 0.2], 0.014, 0.012, 5); k.ring('#fbfcf8', s * 0.22, 0.07, t * 0.22, 0.075, 0.014, true, 14, 5); k.cyl('#dfe8da', s * 0.22, 0.066, t * 0.22, 0.066, 0.006, 0.066, 12); }
+  k.beam('#a9bdae', [0, -0.05, 0.05], [0, -0.14, 0.12], 0.012, 0.01, 5); k.beam('#a9bdae', [0, -0.14, 0.12], [0, -0.15, 0.2], 0.01, 0.007, 5); k.ball('#8cff9a/*', 0, -0.15, 0.21, 0.018, 6); k.plant('tuft', 0, 0.1, 0, 'grass', 0.12, 0.1, '#a8d080', 1);
+}] };
+export const PROP = (key) => key.slice(2), isProp = (key) => key.startsWith('x.') && (Object.hasOwn(HELPERS, key.slice(2)) || Object.hasOwn(PROPS, key.slice(2)) || Object.hasOwn(THINGS, key.slice(2)));
+export function prop(q) { const name = PROP(q.key), k = new Painted(q.team || '#2f5fae'), mine = PROPS[name] || HELPERS[name], v = q.v || 0, d = dice(v * 5.1 + name.length * 3.7 + name.charCodeAt(0)); k.era = { r: 'eu', ...q }; k.wild = new Map(); mine ? mine[1](k, { ...q, v }, d) : THINGS[name][1](k, d); return k.done(); }

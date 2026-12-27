@@ -6,6 +6,9 @@ friends on one Wi-Fi: PCs, Macs, iPads, tablets and phones in the same match. No
 ![A medieval town with a castle, market and windmill](docs/pictures/medieval-town.jpg)
 
 - **Eight ages**, twelve realms, up to eight sides, seven kinds of game and 24 kinds of land.
+- **Governments from the Industrial Age on.** Three to choose from, and changing your mind takes a revolution. In the Space Age the buildings of the free market
+  take off and land elsewhere, those of the social democrats mend themselves, and those of the communists go below ground behind blast doors.
+- **Missiles, late and dear.** A launch sounds the sirens on every side and forces the blast doors open. What it hits stays poisoned.
 - **The year turns.** Farms give little in winter, and rivers freeze: the water that protects you today is a road for your enemy.
 - **Every building is made by code**, in the style of its region, age and politics. No two houses are alike; they get damaged, burn and collapse.
 - **A map editor** with brushes for water, woods, cliffs and marsh, and with buildings, troops, animals and 50 pieces of scenery to set down.
@@ -65,6 +68,8 @@ The host's PC only passes messages on; close the window to end the party. A play
 For trying things out, open the message window in a match and use its cheat pages, or type `army 20`, `gold 5000`, `age 7`, `map` or `speed 4`.
 
 ![The same game in later ages](docs/pictures/later-ages.jpg)
+
+![In the Space Age a town of the free market takes off](docs/pictures/town-takes-off.jpg)
 
 ## For whoever works on it
 

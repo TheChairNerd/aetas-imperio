@@ -1,6 +1,5 @@
-// How every realm builds: region, which of its two peoples, and the politics it takes up once the regions stop mattering.
-// The politics are only a look so far; the game has no rules for them yet. Every line has four realms, so that a match shows different ones.
+// How every realm builds: region, and which of its two peoples. Which politics it takes up once the regions stop mattering is up to its player (src/sim/state.js).
 export const STYLE = {
-  aldermark: ['eu', 1, 'ws'], korrund: ['eu', 0, 'co'], vessany: ['eu', 1, 'fm'], oyuun: ['as', 0, 'co'], hallin: ['eu', 0, 'ws'], tirrash: ['as', 1, 'fm'],
-  sarevo: ['eu', 1, 'co'], ombari: ['me', 0, 'ws'], quenlow: ['eu', 0, 'fm'], meshet: ['me', 1, 'fm'], jorvane: ['eu', 0, 'ws'], lindrel: ['eu', 1, 'co'],
+  aldermark: ['eu', 1], korrund: ['eu', 0], vessany: ['eu', 1], oyuun: ['as', 0], hallin: ['eu', 0], tirrash: ['as', 1],
+  sarevo: ['eu', 1], ombari: ['me', 0], quenlow: ['eu', 0], meshet: ['me', 1], jorvane: ['eu', 0], lindrel: ['eu', 1],
 };

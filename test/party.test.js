@@ -31,6 +31,12 @@ describe('the party', () => {
     const p = party(2), [a, b] = p.all; p.start(); p.run(6000); a.play(); b.play(); b.drop(); p.run(8000); b.join(); expect(b.opened).toBe(1); b.play(); a.play(); expect(fingerprint(b.S)).toBe(fingerprint(a.S)); expect(a.S.players[1].ai).toBeFalsy();
     b.drop(); p.run(26000); a.play(); expect(a.S.players[1].ai).toBe('normal'); b.id = null; b.next = 0; b.join(); expect(b.opened).toBe(2); p.run(1000); a.play(); b.play(); expect(a.S.players[1].ai).toBeFalsy(); expect(fingerprint(b.S)).toBe(fingerprint(a.S));
   });
+  it('stays the same with flying towns, blast doors and missiles, also for somebody who comes back in the middle of it', () => {
+    const p = party(3, { age: 8, cheats: true }), [a, b, c] = p.all; ['vessany', 'hallin', 'korrund'].forEach((realm, i) => p.room.hear(p.all[i].pid, { t: 'seat', set: { realm } })); p.start(); const say = (d, o) => p.room.hear(d.pid, { t: 'cmd', c: o }), play = () => { for (const d of p.all) if (d.S) d.play(); };
+    p.run(2000); play(); const at = (d) => d.S.ents.find((e) => e.p === d.seat && e.type === 'hall'), h = at(a); say(a, { k: 'cheat', what: 'house', type: 'missiles', x: h.tx + 5, y: h.ty + 5 }); p.run(500); say(a, { k: 'cheat', what: 'nuke' }); say(c, { k: 'hide', all: true, on: true }); p.run(5000); play(); expect(c.S.ents.find((e) => e.p === 2 && e.type === 'hall').hid).toBe(2);
+    const base = a.S.ents.find((e) => e.type === 'missiles' && e.p === 0), foe = at(c); expect(base.armed).toBe('fm'); say(a, { k: 'launch', ids: [base.id], x: foe.x, y: foe.y }); say(a, { k: 'fly', ids: [h.id], x: h.x + 9, y: h.y + 3 }); say(b, { k: 'govern', line: 'fm' }); p.run(2500); play(); expect([a.S.nukes.length, a.S.defcon > 0, at(a).sky, at(c).hid]).toEqual([1, true, 2, 3]);
+    b.drop(); b.id = null; b.next = 0; p.run(1000); b.join(); expect(b.opened).toBe(2); p.run(30000, () => play()); play(); expect(a.S.nukes).toHaveLength(0); expect(at(a).sky).toBe(0); expect(b.S.tick).toBe(a.S.tick); expect(fingerprint(b.S)).toBe(fingerprint(a.S)); expect(fingerprint(c.S)).toBe(fingerprint(a.S)); expect(p.room.room.match.odd).toBe(0);
+  });
   it('sets a device right that has gone astray', () => {
     const p = party(3), [a, b, c] = p.all; p.start(); p.run(5000); for (const d of p.all) d.play(); c.S.players[0].res[0] += 7; p.run(16000, () => { for (const d of p.all) d.play(); }); expect(c.opened).toBe(2); expect(a.opened + b.opened).toBe(2); for (const d of p.all) d.play(); expect(fingerprint(c.S)).toBe(fingerprint(a.S));
   });

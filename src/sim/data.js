@@ -94,7 +94,7 @@ export const BUILDINGS = {
   keep: B('Castle', 4, 3, 2900, [0, 0, 600, 0], 140, { pop: 20, atk: 9, range: 8, rate: 1.6, min: 0.6, volley: 3, sight: 11, warm: 10, melee: 6, pierce: 11, room: 20, trains: ['own', 'petard', 'stonecaster'], techs: ['elite', 'lore', 'hoards', 'sapping', 'drill'] }),
   beacon: B('Wonder', 5, 4, 3000, [800, 800, 800, 800], 280, { beacon: true, warm: 14, sight: 14 }),
 };
-export const BUILD_ORDER = ['cottage', 'field', 'granary', 'sawpit', 'delving', 'harbour', 'yard', 'butts', 'stable', 'forge', 'market', 'workyard', 'abbey', 'college', 'outpost', 'palisade', 'picket', 'tower', 'wall', 'gate', 'guntower', 'hall', 'keep', 'plant', 'airfield', 'lab', 'beacon', 'fishtrap'];
+export const BUILD_ORDER = ['cottage', 'field', 'granary', 'sawpit', 'delving', 'harbour', 'yard', 'butts', 'stable', 'forge', 'market', 'workyard', 'abbey', 'college', 'outpost', 'palisade', 'picket', 'tower', 'wall', 'gate', 'guntower', 'hall', 'keep', 'plant', 'airfield', 'lab', 'missiles', 'beacon', 'fishtrap'];
 
 // on: eco | all | own | a kind of troop | a single troop | build. mul multiplies, add adds.
 const m = (on, key, mul, add = 0) => ({ on, key, mul, add });

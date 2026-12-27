@@ -2,6 +2,8 @@
 import { el, clear, press, icon, cost } from './dom.js';
 import { UNITS, BUILDINGS, TECHS, CHARTERS, REALMS, PROOF } from '../sim/data.js';
 import { why, costOf } from '../sim/sim.js';
+import { inAge } from '../sim/later.js';
+import { lineOf } from '../sim/state.js';
 import { TEAM } from '../view/shared.js';
 import { lookOf } from '../view/troops.js';
 import { TABS, CHARTER_NOTE, TECH_ICON, note, matchups, reason, riseOf, a } from './words.js';
@@ -9,7 +11,6 @@ import { TABS, CHARTER_NOTE, TECH_ICON, note, matchups, reason, riseOf, a } from
 const HEADS = ['The town', 'The army', 'Walls and towers'], NUM = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 /** How many improvements lie before this one. */
 const steps = (id) => { let n = 1; for (let t = TECHS[id]; t?.needs && TECHS[t.needs]?.unit === t.unit; t = TECHS[t.needs]) n++; return n; };
-const ageName = (e, c) => { let v = e.name; for (const k in e.eras || {}) if (c >= +k) v = e.eras[k]; return v; };
 
 /** All that a realm can ever have, sorted by building and age. */
 export function treeOf(realm, last = 8) {
@@ -24,7 +25,7 @@ export function treeOf(realm, last = 8) {
 export function showTree({ over, pictures, sound, S = null, seat = 0, realm, tint = 0, last = 8, before = null, realms = null }) {
   const P = S?.players[seat]; if (P) { realm = P.realm; tint = seat; last = S.last || 8; } const hue = TEAM[tint % 8];
   return over('Tech tree', (shut) => {
-    const box = el('div.tree'), foot = el('div.told'), R = REALMS[realm], state = (id) => { if (!S) return ''; const w = why(S, seat, id); return !w ? '.now' : w.done ? '.done' : w.busy ? '.busy' : w.never ? '.gone' : ''; };
+    const box = el('div.tree'), foot = el('div.told'), R = REALMS[realm], line = P?.line || lineOf(realm), ageName = (e, c) => inAge(e, c, line), state = (id) => { if (!S) return ''; const w = why(S, seat, id); return !w ? '.now' : w.done ? '.done' : w.busy ? '.busy' : w.never ? '.gone' : ''; };
     const naming = (it, c) => (it.unit ? ageName(UNITS[it.id], c) : BUILDINGS[it.id] ? ageName(BUILDINGS[it.id], c) : it.id === 'lore' ? R.lore.name : TECHS[it.id].name);
     function tell(it, c, tile) {
       box.querySelectorAll('.on').forEach((e) => e.classList.remove('on')); tile?.classList.add('on'); const d = UNITS[it.id] || BUILDINGS[it.id] || TECHS[it.id], w = S ? why(S, seat, it.id) : null, B = BUILDINGS[it.id], needs = [B && (d.charter || 1) > 1 ? CHARTERS[d.charter].name : '', d.after ? BUILDINGS[d.after].name : '', d.needs ? TECHS[d.needs].name : '', d.tech ? TECHS[d.tech].name : ''].filter(Boolean), text = it.id === 'lore' ? R.lore.note : note(it.id) + (it.unit ? matchups(it.id) : '');
@@ -40,7 +41,7 @@ export function showTree({ over, pictures, sound, S = null, seat = 0, realm, tin
     for (const part of treeOf(realm, last)) {
       grid.append(el('div.part', el('span', part.head)));
       for (const r of part.rows) {
-        const it = { id: r.id }, from = r.charter, have = P?.has[r.id], b = el('button.house' + (have ? '.done' : state(r.id)), el('span.face', shot(() => pictures?.house(r.id, realm, tint, P ? Math.max(P.charter, from) : Math.max(from, Math.min(4, last))))), el('span', el('b', ageName(BUILDINGS[r.id], P?.charter || 1)), el('small', r.after ? `after ${a(BUILDINGS[r.after].name)}` : r.tech ? `study ${TECHS[r.tech].name}` : `from age ${NUM[from]}`)));
+        const it = { id: r.id }, from = r.charter, have = P?.has[r.id], b = el('button.house' + (have ? '.done' : state(r.id)), el('span.face', shot(() => pictures?.house(r.id, realm, tint, P ? Math.max(P.charter, from) : Math.max(from, Math.min(4, last)), line))), el('span', el('b', ageName(BUILDINGS[r.id], P?.charter || 1)), el('small', r.after ? `after ${a(BUILDINGS[r.after].name)}` : r.tech ? `study ${TECHS[r.tech].name}` : `from age ${NUM[from]}`)));
         press(b, () => { sound?.ui('tap'); tell(it, P?.charter || from, b); }); b.style.touchAction = 'pan-x pan-y'; grid.append(b); for (const [, c] of ages) grid.append(el('div.cell' + (c < from ? '.before' : '') + (P && P.charter === c ? '.here' : ''), r.cells[c].map((x) => tile(x, c))));
       }
     }

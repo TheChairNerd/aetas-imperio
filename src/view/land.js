@@ -1,6 +1,6 @@
 // The ground, the water and its ice, the woods, berries and ore.
 import * as THREE from 'three/webgpu';
-import { Fn, texture, positionWorld, normalLocal, normalWorld, normalWorldGeometry, cameraPosition, transformNormalToView, vec2, vec3, float, mix, smoothstep, step, abs, max, min, clamp, floor, fract, fwidth } from 'three/tsl';
+import { Fn, Discard, texture, positionWorld, normalLocal, normalWorld, normalWorldGeometry, cameraPosition, transformNormalToView, vec2, vec3, float, mix, smoothstep, step, abs, max, min, clamp, floor, fract, fwidth } from 'three/tsl';
 import { T, K } from '../sim/map.js';
 import { TEX, GROUND } from './textures.js';
 import { createWoods, whichTree } from './woods.js';
@@ -30,7 +30,8 @@ export function relief(S) {
   return { at, level, shape };
 }
 
-export function createLand(scene, S, C, Q, edit = false) {
+/** pits: whether the ground can be cut open, for buildings that go under it. */
+export function createLand(scene, S, C, Q, edit = false, pits = !!S.pits) {
   const { N } = S, { U, n, shade, snowed } = C, H = relief(S), group = new THREE.Group(); scene.add(group);
   // Which ground lies where. ground: r = sand and shallows, g = rock, b = meadow, a = trodden earth. wild: r = woodland floor, g = shade at the foot of buildings, b = marsh, a = what the streets are made of (0 earth, then a quarter for each age from the fifth).
   const map = (data) => { const m = new THREE.DataTexture(data, N, N); m.magFilter = m.minFilter = THREE.LinearFilter; m.needsUpdate = true; return m; }, mark = new Uint8Array(N * N * 4), soft = new Uint8Array(N * N * 4), ground = map(mark), wild = map(soft), W = N + 1, half = new Uint16Array(W * W);
@@ -58,6 +59,8 @@ export function createLand(scene, S, C, Q, edit = false) {
   const pick = crag.greaterThan(0.5).select(GROUND.rock, worn.greaterThan(0.5).select(GROUND.earth, shore.greaterThan(0.5).select(GROUND.sand, wood.greaterThan(0.5).select(GROUND.litter, GROUND.grass)))), nm = Q.fine ? texture(TEX.groundN, uvA).depth(pick) : null;
   c = c.mul(w.g.mul(0.62).oneMinus()); if (nm) c = c.mul(nm.b.mul(0.45).add(0.76)); mat.colorNode = shade(snowed(c, float(1).sub(worn.mul(0.45)).mul(smoothstep(-0.16, 0.0, positionWorld.y)), 0.3));
   const bump = nm ? vec3(nm.r.sub(0.5), 0, nm.g.sub(0.5).mul(-1)).mul(1.1) : vec3(mid.r.sub(0.5).add(fine.g.sub(0.5).mul(0.9)), 0, mid.a.sub(0.5).add(fine.a.sub(0.5).mul(0.9))).mul(0.42); mat.normalNode = transformNormalToView(normalLocal.add(bump.mul(U.snow.mul(0.6).oneMinus()).mul(worn.mul(paved).mul(0.8).oneMinus()))).normalize(); mat.roughnessNode = mix(float(0.95), float(0.55), under);
+  // Shafts under bunkers: a map in eighths of a tile of where there is no ground.
+  const holes = pits ? new THREE.DataTexture(new Uint8Array(N * N * 64), N * 8, N * 8, THREE.RedFormat) : null; if (holes) { holes.magFilter = holes.minFilter = THREE.NearestFilter; holes.unpackAlignment = 1; holes.needsUpdate = true; const was = mat.colorNode; mat.colorNode = Fn(() => { Discard(texture(holes, p.div(N)).r.greaterThan(0.5)); return was; })(); }
   { const B = 24 * D, ix = geo.index.array; for (let b = 0; b < V; b += B) for (let a = 0; a < V; a += B) { const list = [], g = new THREE.BufferGeometry(); for (let j = b; j < Math.min(V, b + B); j++) for (let i = a; i < Math.min(V, a + B); i++) for (let k = 0; k < 6; k++) list.push(ix[(j * V + i) * 6 + k]); for (const [k, v] of Object.entries(geo.attributes)) g.setAttribute(k, v); g.setIndex(new THREE.BufferAttribute(new Uint32Array(list), 1)); const s = 12, cx = a / D - RIM + s, cz = b / D - RIM + s; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, 0.4, cz), s * 1.5 + 2); const part = new THREE.Mesh(g, mat); part.receiveShadow = true; group.add(part); } }
 
   // Water that turns to ice. How deep it is decides its colour, its foam and what shows through.
@@ -72,7 +75,9 @@ export function createLand(scene, S, C, Q, edit = false) {
   const nor = geo.attributes.normal, across = V + 1, lead = (x0, y0, x1, y1, kind) => { for (let j = Math.max(0, y0); j < Math.min(N, y1); j++) for (let i = Math.max(0, x0); i < Math.min(N, x1); i++) { const k = (j * N + i) * 4 + 3; soft[k] = Math.max(soft[k], kind); } };
   function lay(x0, y0, x1, y1) { for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) half[j * W + i] = THREE.DataUtils.toHalfFloat(H.at(i, j)); high.needsUpdate = true; for (let b = (y0 + RIM) * D; b <= (y1 + RIM) * D; b++) for (let a = (x0 + RIM) * D; a <= (x1 + RIM) * D; a++) { const i = b * across + a, u = pos.getX(i), v = pos.getZ(i), e = 0.5, dx = (H.at(u + e, v) - H.at(u - e, v)) / (2 * e), dz = (H.at(u, v + e) - H.at(u, v - e)) / (2 * e), l = Math.hypot(dx, 1, dz); pos.setY(i, H.at(u, v)); nor.setXYZ(i, -dx / l, 1 / l, -dz / l); } pos.needsUpdate = nor.needsUpdate = true; }
   return {
-    group, heightAt: H.at, nature, grass, dispose() { for (const t of [ground, wild, high]) t.dispose(); },
+    group, heightAt: H.at, nature, grass, dispose() { for (const t of [ground, wild, high, holes]) t?.dispose(); },
+    /** Cuts the ground open round x, y, or closes it again: half as wide and half as deep as given. Only on land that was asked for with pits. */
+    pit(x, y, a, b, open = true) { if (!holes) return; const M = N * 8, f = (v) => Math.min(M, Math.max(0, Math.round(v * 8))); for (let j = f(y - b); j < f(y + b); j++) holes.image.data.fill(open ? 255 : 0, j * M + f(x - a), j * M + f(x + a)); holes.needsUpdate = true; },
     /** A way between two buildings: a footpath, a cobbled street, a road. It goes round nothing: where it cannot go, there is none. */
     path(x0, y0, x1, y1, age = 1) {
       const long = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), kind = age > 4 ? (age - 4) * 63 : 0, spots = new Set(); if (long < 2) return; for (let i = 0; i <= long * 2; i++) { const u = i / (long * 2), x = x0 + (x1 - x0) * u - 0.5, y = y0 + (y1 - y0) * u - 0.5; for (const [a, b] of kind ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]]) { const X = Math.round(x + a - (kind ? 0.5 : 0)), Y = Math.round(y + b - (kind ? 0.5 : 0)); if (X < 0 || Y < 0 || X >= N || Y >= N) return; const k = Y * N + X, t = S.terrain[k]; if (t === T.RIVER || t === T.LAKE || t === T.ROCK || t === T.FORD || t === T.MARSH || (S.nodeK[k] > 0 && S.nodeK[k] < 5)) return; spots.add(k); } }

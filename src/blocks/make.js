@@ -5,7 +5,7 @@ import { airOf } from './air.js';
 import { prop, isProp } from './props.js';
 
 /** Two wishes that look the same get the same name. */
-export function nameOf(q) { if (isProp(q.key)) return [q.key, q.a, q.l || '-', q.v || 0].join('|'); const f = follows(q.key, q.a), region = f === 'region' || f === 'both', line = q.a > 5 && (f === 'line' || f === 'both'); return [q.key, q.a, region ? q.r + q.p : '-', line ? q.l : '-', q.key === 'cottage' || q.key === 'rail' ? q.v || 0 : (q.v || 0) % 3, q.team, q.bare ? 1 : 0, q.m ?? '-'].join('|'); }
+export function nameOf(q) { if (isProp(q.key)) return [q.key, q.a, q.l || '-', q.v || 0, ...(q.key === 'x.nuke' || q.key === 'x.mender' ? [q.team] : [])].join('|'); const f = follows(q.key, q.a), region = f === 'region' || f === 'both', line = q.a > 5 && (f === 'line' || f === 'both'); return [q.key, q.a, region ? q.r + q.p : '-', line ? q.l : '-', q.key === 'cottage' || q.key === 'rail' ? q.v || 0 : (q.v || 0) % 3, q.team, q.bare ? 1 : 0, q.m ?? '-', q.part || '-'].join('|'); }
 
 /** Corners that are the same in everything are kept once. */
 export function joined(o) {
@@ -19,7 +19,8 @@ const top = (o) => { let h = 0; if (o) for (let i = 1; i < o.pos.length; i += 3)
 export function make(q) {
   const thing = isProp(q.key), b = thing ? prop(q) : block(q.key, q, q.team), [w, , , d = w] = thing || q.m !== undefined ? [1, 0, 0, 1] : BLOCKS[q.key];
   if (q.broken) { const s = shatter(b, q.seed || 1), r = b.frames.length ? ribs(b.frames) : null; if (r) { const n = r.tris * 3, c = new Float32Array(n * 4); for (let i = 0; i < n; i += 3) { const k = Math.floor(i / 3 / 14); let x = 0, y = 0, z = 0; for (let j = 0; j < 3; j++) { x += r.pos[(i + j) * 3] / 3; y += r.pos[(i + j) * 3 + 1] / 3; z += r.pos[(i + j) * 3 + 2] / 3; } for (let j = 0; j < 3; j++) c.set([x, y, z, 1.6 + (k % 5) * 0.1], (i + j) * 4); } r.chunk = c; } return { broken: join([s, r]), high: s.high, heap: joined(heap(b, w, d, q.seed || 1)) }; }
-  return { solid: joined(b.solid), clear: joined(b.clear), air: airOf(b.solid.pos, b.solid.tris), fumes: b.fumes, green: b.green || [], tall: Math.max(top(b.solid), top(b.clear)), w, d, tris: b.tris };
+  if (!b.solid) return { solid: null, clear: null, air: null, fumes: [], green: [], tall: 0, w, d, tris: 0 }; // a ship without a ramp has an empty part
+  return { solid: joined(b.solid), clear: joined(b.clear), air: airOf(b.solid.pos, b.solid.tris), fumes: b.fumes, green: b.green || [], tall: Math.max(top(b.solid), top(b.clear)), w, d, tris: b.tris, jets: b.jets, gear: b.gear };
 }
 /** Pieces and rafters in one list: one thing to draw. */
 function join(list) { const all = list.filter(Boolean), n = all.reduce((s, o) => s + o.tris, 0), o = { pos: new Float32Array(n * 9), nor: new Int8Array(n * 12), col: new Uint8Array(n * 12), pan: new Uint8Array(n * 12), chunk: new Float32Array(n * 12), tris: n }; let t = 0; for (const a of all) { o.pos.set(a.pos, t * 9); o.nor.set(a.nor, t * 12); o.col.set(a.col, t * 12); if (a.pan) o.pan.set(a.pan, t * 12); o.chunk.set(a.chunk, t * 12); t += a.tris; } return o; }

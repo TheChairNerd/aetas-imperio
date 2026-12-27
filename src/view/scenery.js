@@ -4,7 +4,6 @@ import * as THREE from 'three/webgpu';
 import { attribute, positionLocal, instanceIndex, vec3, float, sin, abs, fract } from 'three/tsl';
 import { T, K } from '../sim/map.js';
 import { PROPS, isProp, sceneryAge, streetThings } from '../blocks/props.js';
-import { STYLE } from '../blocks/realms.js';
 import { order, whenReady } from './mason.js';
 
 const CELL = 7, any = (a, b = 0) => { const v = Math.sin(a * 12.9898 + b * 78.233 + 4.7) * 43758.5453; return v - Math.floor(v); };
@@ -49,8 +48,8 @@ export function createScenery({ scene, S, C, Q, land, blocks, me = 0, off = fals
 
   // ── lamps and benches where a street runs from one house to the next ──
   function street(id, from, to, p, a) {
-    away('s' + id + '.0'); away('s' + id + '.1'); if (a < 3 || !to) return; const names = streetThings(a, (STYLE[S.players[p]?.realm] || STYLE.aldermark)[2]), dx = to.x - from.x, dy = to.y - from.y, l = Math.hypot(dx, dy); if (l < 3.4 || !names.length) return;
-    for (let i = 0; i < (a < 5 ? 1 : 2); i++) for (const t of i ? [0.68, 0.6, 0.76] : [0.34, 0.42, 0.26]) { const s = (id + i) % 2 ? 1 : -1, x = from.x + dx * t - dy / l * 0.72 * s, y = from.y + dy * t + dx / l * 0.72 * s, g = at(S.terrain, x | 0, y | 0); if (!free(x, y, 0.35) || at(S.nodeK, x | 0, y | 0) || g < 0 || (g > T.MEADOW && g !== T.SAND)) continue; if (a < 5 && id % 3) break; put('s' + id + '.' + i, names[(id + i) % names.length], x, y, { a, l: (STYLE[S.players[p]?.realm] || STYLE.aldermark)[2], v: 0, turn: Math.atan2(dx, dy) + Math.PI / 2 * s, size: 1 }); break; }
+    away('s' + id + '.0'); away('s' + id + '.1'); if (a < 3 || !to) return; const names = streetThings(a, S.players[p]?.line || 'ws'), dx = to.x - from.x, dy = to.y - from.y, l = Math.hypot(dx, dy); if (l < 3.4 || !names.length) return;
+    for (let i = 0; i < (a < 5 ? 1 : 2); i++) for (const t of i ? [0.68, 0.6, 0.76] : [0.34, 0.42, 0.26]) { const s = (id + i) % 2 ? 1 : -1, x = from.x + dx * t - dy / l * 0.72 * s, y = from.y + dy * t + dx / l * 0.72 * s, g = at(S.terrain, x | 0, y | 0); if (!free(x, y, 0.35) || at(S.nodeK, x | 0, y | 0) || g < 0 || (g > T.MEADOW && g !== T.SAND)) continue; if (a < 5 && id % 3) break; put('s' + id + '.' + i, names[(id + i) % names.length], x, y, { a, l: S.players[p]?.line || 'ws', v: 0, turn: Math.atan2(dx, dy) + Math.PI / 2 * s, size: 1 }); break; }
   }
 
   // ── wings: a flight of birds now and then, butterflies from spring to autumn ──
