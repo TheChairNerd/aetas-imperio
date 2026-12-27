@@ -95,6 +95,11 @@ For trying things out, open the message window in a match and use its cheat page
 `docs/DESIGN.md` explains how it is built, `CREDITS.md` where everything comes from.
 `server/.local` holds the private certificate key of the PC that hosts a party: never publish or send that folder.
 
+## Forks, ports and pull requests
+
+All free, all welcome, and nobody has to ask first: fork the game, port it to another engine or device, publish it, sell it, or send your changes back as a pull request.
+[CONTRIBUTING.md](CONTRIBUTING.md) says where to begin.
+
 ## Licence
 
 The game is under the [MIT licence](LICENSE): use it, change it, pass it on, as long as the licence text stays with it. That goes for the code and for the
