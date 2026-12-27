@@ -21,9 +21,9 @@ def crossbow(b): turned(b, folk.crossbow, b.hand(-1), rx(-Q + LOW), (0.010, 0.03
 AIM = {-1: ((-0.055, 0.680, 0.125), (-0.9, -0.55, -0.2)), 1: ((-0.028, 0.610, 0.290), (0.75, -0.8, 0.0))}      # both hands on it, stock at the shoulder, muzzle down
 ARCH = ('draw', 'bow'); GUN = dict(roles=('aim', 'aim'), pose=AIM)
 #            length, where the right hand holds it (parts of its size from its middle), triangles
-GUNS = dict(g_musket=(0.78, (-0.24, -0.12), 260), g_rifle=(0.68, (-0.22, -0.10), 260), g_machinegun=(0.72, (-0.20, -0.10), 420), g_assault=(0.52, (-0.17, -0.18), 420), g_sniper=(0.72, (-0.24, -0.16), 420), g_launcher=(0.74, (-0.10, -0.40), 300), g_plasma=(0.60, (-0.22, -0.30), 420), g_rail=(0.86, (-0.22, -0.22), 320))
+GUNS = dict(h_longrifle=(0.80, (-0.27, 0.02), 380), g_musket=(0.78, (-0.24, -0.12), 260), g_rifle=(0.68, (-0.22, -0.10), 260), g_machinegun=(0.72, (-0.20, -0.10), 420), g_assault=(0.52, (-0.17, -0.18), 420), g_sniper=(0.72, (-0.24, -0.16), 420), g_launcher=(0.74, (-0.10, -0.40), 300), g_plasma=(0.60, (-0.22, -0.30), 420), g_rail=(0.86, (-0.22, -0.22), 320))
 def gun(b, name, size=1.0, up=0.0, out=0.0):
-    L, (x, y), n = GUNS[name]; A = b.hand(-1); p = b.thing(name, n, L * size, 0, np.array(A[0]) + [0.004 - out, up, 0.0], rx(LOW) @ ry(-Q), hold=(x, y, 0), joint=A[1], barrel=True); p.plain = True      # a gun is steel, whoever carries it
+    L, (x, y), n = GUNS[name]; A = b.hand(-1); p = b.thing(name, n, L * size, 0, np.array(A[0]) + [0.004 - out, up, 0.0], rx(LOW) @ ry(-Q), hold=(x, y, 0), joint=A[1], barrel=True); p.plain = name[:2] != 'h_'      # a gun is steel, whoever carries it (made by hand, it has its own paint)
 
 # ── on foot ────────────────────────────────────────────────────────────────────────────────
 def foot(solid, *gear, tris=2100, hue=0, **k):
@@ -48,6 +48,7 @@ R.update({
 for t, (a, g) in enumerate((('v_redcoat', 'g_musket'), ('i_rifleman', 'g_rifle'), ('m_soldier', 'g_assault'), ('s_marine', 'g_plasma'))): R['trooper' + ('.%d' % t if t else '')] = foot(a, G(gun, g, 1.12 if t == 3 else 1.0), tris=2200, **GUN)
 for t, (a, g) in enumerate((('v_grenadier', 'g_musket'), ('i_gunner', 'g_machinegun'), ('m_rocket', 'g_launcher'), ('s_plasma', 'g_plasma'))): R['grenadier' + ('.%d' % t if t else '')] = foot(a, G(gun, g, 1.2 if t == 3 else 1.0, up=0.08 if t == 2 else 0.0, out=0.075 if t == 2 else 0.0), tris=2200, hue=22 if t == 3 else 0, **GUN)
 for t, (a, g) in enumerate((('v_rifles', 'g_rifle'), ('i_marksman', 'g_rifle'), ('m_sniper', 'g_sniper'), ('s_rail', 'g_rail'))): R['marksman' + ('.%d' % t if t else '')] = foot(a, G(gun, g), tris=2200, **GUN)
+R['marksman'] = foot('h_rifles', G(gun, 'h_longrifle'), tris=2700, girth=1.08, crown=1.20, **GUN)      # made by hand in wardrobe.py, not by TRELLIS
 for t, a in ((5, 'v_chaplain'), (6, 'i_medic'), (7, 'm_medic'), (8, 's_medic')): R['friar.%d' % t] = foot(a)
 
 # ── in the saddle ──────────────────────────────────────────────────────────────────────────

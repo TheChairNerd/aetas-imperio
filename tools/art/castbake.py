@@ -9,8 +9,13 @@ from mathutils.bvhtree import BVHTree
 RAW, SIZE, SRC, NAMES = argv[1], int(argv[2]), argv[3], argv[4:]; os.makedirs(RAW, exist_ok=True); sc.cycles.use_denoising = False; sc.render.bake.margin = 0
 
 # ── a solid from a file ────────────────────────────────────────────────────────────────────
-def load(path):
-    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path); new = [o for o in bpy.data.objects if o not in before]; L = [o for o in new if o.type == 'MESH']; bpy.ops.object.select_all(action='DESELECT')
+def load(path):      # masters made by hand (wardrobe.py) are .blend files, with their paints and with the player's colour marked
+    before = set(bpy.data.objects); own = path[:-4] + '.blend'
+    if os.path.exists(own):
+        with bpy.data.libraries.load(own) as (a, b_): b_.objects = a.objects
+        [sc.collection.objects.link(o) for o in b_.objects]; bpy.context.view_layer.update()
+    else: bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]; L = [o for o in new if o.type == 'MESH']; bpy.ops.object.select_all(action='DESELECT')
     for o in L: M = o.matrix_world.copy(); o.parent = None; o.data.transform(M); o.matrix_world.identity(); o.select_set(True)
     bpy.context.view_layer.objects.active = L[0]; len(L) > 1 and bpy.ops.object.join(); o = bpy.context.view_layer.objects.active
     for q in new:
@@ -24,6 +29,7 @@ def dress(o):
         em = t.nodes.new('ShaderNodeEmission'); cc = t.nodes.new('ShaderNodeCombineColor'); c, me = src('Base Color'), src('Metallic'); flat = tuple(b.inputs['Base Color'].default_value); white = t.nodes.new('ShaderNodeBsdfDiffuse'); white.inputs[0].default_value = (0.75, 0.75, 0.75, 1); nrm = src('Normal')
         if me: t.links.new(me, cc.inputs[1])
         else: cc.inputs[1].default_value = b.inputs['Metallic'].default_value * (0 if c else 1)
+        cc.inputs[0].default_value = float(m.name.startswith('team-'))
         if nrm: t.links.new(nrm, white.inputs['Normal'])
         if c and c.node.type == 'TEX_IMAGE': c.node.interpolation = 'Linear'
         R.append((t, em, cc, white, out, c, flat))
@@ -53,6 +59,35 @@ def thin_out(me, tris, vox): V = co(me); m2 = me.copy(); m2.materials.clear(); m
 def apart(me, V, S, B):
     """Takes away what ties one foot to another, or to the trunk: ground that was modelled along with the animal."""
     low = V[:, 1] < B['belly'] - 0.04 * B['back']; whose = np.where(S.w1 > 0.5, S.j1, 0); bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); bad = [f for f in bm.faces if all(low[v.index] for v in f.verts) and len({int(whose[v.index]) for v in f.verts}) > 1]; bmesh.ops.delete(bm, geom=bad, context='FACES_ONLY'); bm.to_mesh(me); bm.free(); bad and print('  took', len(bad), 'ties away')
+def stopped(me):
+    """Closes the openings that cutting leaves, so that nobody looks into a sleeve."""
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); return me
+AX = np.array([[0, 0, 1.], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]); SIDE = [(0, 1), (0, 1), (2, 1), (2, 1), (0, 2), (0, 2)]; FLIP = [1, -1, -1, 1, 1, 1]
+def charts(V, F, own, region, finer):
+    """Cuts a light body into few large pieces that are seen from the front, the back, the sides, above and below, and lays them flat, upright and in proportion:
+    straight lines stay straight, and the face gets more of the picture than the soles. Gives a flat place for every corner of every polygon."""
+    V, T = np.asarray(V, float), np.array(F); a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]; n = np.cross(b - a, c - a); A = np.linalg.norm(n, axis=1) / 2; n /= 2 * A[:, None] + 1e-12; E = {}
+    for i, t in enumerate(F):
+        for j in range(3): E.setdefault((min(t[j], t[j - 1]), max(t[j], t[j - 1])), []).append(i)
+    P = [(f[0], f[1], np.linalg.norm(V[e[0]] - V[e[1]])) for e, f in E.items() if len(f) == 2]; I = np.array([(p, q) for p, q, _ in P]); W = np.array([w for *_, w in P]); same = region[I[:, 0]] == region[I[:, 1]]; I, W = I[same], W[same]; fit_ = 1 - n @ AX.T; lab = fit_.argmin(1); tot = np.bincount(I.ravel(), np.repeat(W, 2), len(F)) + 1e-9
+    for k in range(40):
+        pull = np.zeros((len(F), 6)); np.add.at(pull, (I[:, 0], lab[I[:, 1]]), W); np.add.at(pull, (I[:, 1], lab[I[:, 0]]), W); new = (fit_ + 2.0 * (1 - pull / tot[:, None]) + (fit_ > 0.95) * 4).argmin(1); lab = np.where((np.arange(len(F)) + k) % 2 == 0, new, lab)
+    def isles():
+        r = np.arange(len(F)); ok = lab[I[:, 0]] == lab[I[:, 1]]; J = I[ok]
+        while True:
+            q = r.copy(); np.minimum.at(q, J[:, 0], r[J[:, 1]]); np.minimum.at(q, J[:, 1], r[J[:, 0]]); q = q[q]
+            if (q == r).all(): return r
+            r = q
+    for _ in range(6):      # crumbs join the neighbour they share most border with
+        r = isles(); size = np.bincount(r, A, len(F)); small = (size[r] < 0.0022 * A.sum()) & (size[r] > 0); m = small[I[:, 0]] != small[I[:, 1]]
+        if not small.any(): break
+        vote = np.zeros((len(F), 6)); s0 = np.where(small[I[:, 0]], I[:, 0], I[:, 1]); s1 = np.where(small[I[:, 0]], I[:, 1], I[:, 0]); np.add.at(vote, (r[s0[m]], lab[s1[m]]), W[m]); best = np.where(vote.sum(1) > 0, vote.argmax(1), -1); lab = np.where(small & (best[r] >= 0), best[r], lab)
+    r = isles(); me = mesh(V, F, 'charts'); me.uv_layers.new(name='uv'); key = lab + 6 * region; bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+    for e in bm.edges: f = [q.index for q in e.link_faces]; e.seam = bool(len(f) != 2 or r[f[0]] != r[f[1]])
+    bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('charts', me); sc.collection.objects.link(o); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.unwrap(method='ANGLE_BASED', fill_holes=True, margin=0.0); bpy.ops.object.mode_set(mode='OBJECT'); uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 3, 2).astype(float); vi = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', vi); vi = vi.reshape(-1, 3)
+    for q in np.unique(r):
+        m = r == q; l = lab[m][0]; U = uv[m].reshape(-1, 2); G = V[vi[m].ravel()]; T2 = G[:, SIDE[l]] * [FLIP[l], 1]; u, t = U - U.mean(0), T2 - T2.mean(0); H = u.T @ t; X, _, Y = np.linalg.svd(H); d = np.sign(np.linalg.det(X @ Y)); Q = X @ np.diag([1, d]) @ Y; w = u @ Q; p = w.reshape(-1, 3, 2); flat = np.abs(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])).sum() / 2; uv[m] = p * math.sqrt(A[m].sum() / max(flat, 1e-12)) * np.average(finer[m], weights=A[m] + 1e-12) + q % 97
+    me.uv_layers[0].data.foreach_set('uv', uv.astype(np.float32).ravel()); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=2.2 / SIZE, margin_method='FRACTION', shape_method='CONCAVE', rotate=True, rotate_method='CARDINAL'); bpy.ops.object.mode_set(mode='OBJECT'); out = np.empty(len(me.loops) * 2, np.float32); me.uv_layers[0].data.foreach_get('uv', out); out = out.reshape(-1, 2); print('  charts', len(np.unique(r)), flush=True); loops = [list(p.loop_indices) for p in me.polygons]; assert all(tuple(me.polygons[i].vertices) == tuple(F[i]) for i in range(0, len(F), 97)); bpy.data.objects.remove(o); bpy.data.meshes.remove(me); return out, loops
 def piece(V, F): k = np.unique(F); at = np.zeros(len(V), int); at[k] = np.arange(len(k)); return mesh(V[k], at[F], 'piece')
 def nearest(P, Q):
     """For every point of Q the index of the nearest one in P."""
@@ -75,7 +110,7 @@ class Build:
     """What a recipe of host.py works with."""
     def __init__(b, name): b.name, b.parts, b.f = name, [], folk.Fig(name); b.f.budget = {}; b.M = b.S = None; b.team = 'blue'; b.shift_hue = 0; b.drab = 1.0; b.camo = None; b.after = {}
     def solid(b, file, tris, gain=1.0, vox=0.0042, size=1.0, light=None):
-        o = load(f'{SRC}/{file}.glb'); V = co(o.data); lo_ = np.array([(V[:, 0].min() + V[:, 0].max()) / 2, V[:, 1].min(), 0.0]); q = g2b(((V - lo_) * size).astype(np.float32)); o.data.vertices.foreach_set('co', q.ravel()); o.data.update(); sh = dress(o); o.data.polygons.foreach_set('use_smooth', np.ones(len(o.data.polygons), bool)); L = light(o.data) if light else thin_out(o.data, tris, vox); ext = np.ptp(co(o.data), 0).max(); p = Part(o, L, sh, gain, 0.018 * ext); b.parts.append(p); return p
+        o = load(f'{SRC}/{file}.glb'); V = co(o.data); lo_ = np.array([(V[:, 0].min() + V[:, 0].max()) / 2, V[:, 1].min(), 0.0]); q = g2b(((V - lo_) * size).astype(np.float32)); o.data.vertices.foreach_set('co', q.ravel()); o.data.update(); sh = dress(o); o.data.polygons.foreach_set('use_smooth', np.ones(len(o.data.polygons), bool)); L = light(o.data) if light else thin_out(o.data, tris, vox); ext = np.ptp(co(o.data), 0).max(); p = Part(o, L, sh, gain, 0.018 * ext); p.exact = os.path.exists(f'{SRC}/{file}.blend'); b.parts.append(p); return p
     def person(b, file, tris=2100, size=1.0, weapon=-1, roles=('arm', 'off'), pose=None, seat=None, girth=1.10, crown=1.13, skirt=0.5, gain=1.0, look=None, tight=True):
         """A dressed figure. pose: {side: (hand goal in body heights from the feet, pole)}; seat: height of the hips when he sits astride."""
         box = {}
@@ -83,7 +118,8 @@ class Build:
             V0 = co(me); M = rig.person(V0); m2 = me.copy(); m2.materials.clear(); m2 = remesh(m2, np.ptp(V0, 0).max() * 0.0042); V = co(m2); F = np.empty(len(m2.polygons) * 3, np.int32); m2.polygons.foreach_get('vertices', F); F = F.reshape(-1, 3); bpy.data.meshes.remove(m2)
             R = rig.split(V0, M); S = rig.skin_person(V0, M, R, weapon, roles, skirt, rig.arms(V, F, M, R)[nearest(V, V0)], tight); arms = [i for i, (r, _) in enumerate(S.J) if r in ('arm', 'off', 'bow', 'aim', 'draw')]; L, src = [], []
             near = nearest(V0, V); j1, w1 = S.j1[near], S.w1[near]; A = [(j1 == i) & (w1 > 0.35) for i in arms]; B = ~np.any([(j1 == i) & (w1 > 0.8) for i in arms], 0); n = sum(k[F].all(1).sum() for k in (B, *A))
-            for k in (B, *A): m = through(crumbs(piece(V, F[k[F].all(1)]), 0.05), ('DECIMATE', dict(ratio=min(1.0, tris / n)))); Q = co(m); src.append(near[np.flatnonzero(k)[nearest(V[k], Q)]]); L.append((Q, [tuple(q.vertices) for q in m.polygons])); bpy.data.meshes.remove(m)
+            own = os.path.exists(f'{SRC}/{file}.blend')
+            for k in (B, *A): m = through((stopped if own else lambda q: q)(crumbs(piece(V, F[k[F].all(1)]), 0.05)), ('DECIMATE', dict(ratio=min(1.0, tris / n)))); Q = co(m); src.append(near[np.flatnonzero(k)[nearest(V[k], Q)]]); L.append((Q, [tuple(q.vertices) for q in m.polygons])); bpy.data.meshes.remove(m)
             box.update(M=M, S=S, src=np.concatenate(src)); return mesh(*join(L), 'light')
         p = b.solid(file, tris, gain, light=light); M, S, src = box['M'], box['S'], box['src']; S.j1, S.w1, S.j2, S.w2, S.zone = (a[src] for a in (S.j1, S.w1, S.j2, S.w2, S.zone)); P = rig.Pose(p.V, S); H = M['H']; HANG = {s: ((s * 0.150, 0.415, 0.050), (s * 0.35, 0, -1.0)) for s in (-1, 1)}; pose = {**HANG, **(pose or {})}; hands = {}
         for i, (r, q) in enumerate(list(S.J)):
@@ -98,7 +134,7 @@ class Build:
             up = seat - rig.HIP[1] * H * k; P.V[:, 1] += up; S.J = [(r, (q[0], q[1] + up, q[2])) if r != 'body' else (r, q) for r, q in S.J]; M['hand'] = {s: (h[0], h[1] + up, h[2]) for s, h in M['hand'].items()}
             for r in ('legA', 'legB'): S.w1[S.j1 == rig.limb(S, r)] = 0; S.w2[S.j1 == rig.limb(S, r)] = 0; S.j1[S.j1 == rig.limb(S, r)] = 0
         P.V[:, 2] -= M['mid'] * k; S.J = [(r, (q[0], q[1], q[2] - M['mid'] * k)) if r != 'body' else (r, q) for r, q in S.J]; M['hand'] = {s: (h[0], h[1], h[2] - M['mid'] * k) for s, h in M['hand'].items()}
-        p.G, p.R = P.V, P.R; p.joints(S, bend=True); b.M, b.S, b.H, b.k = M, S, H, k; b.y = (seat if seat is not None else rig.HIP[1] * H * k) - 0.02; return p
+        p.H = H; p.G, p.R = P.V, P.R; p.joints(S, bend=True); b.M, b.S, b.H, b.k = M, S, H, k; b.y = (seat if seat is not None else rig.HIP[1] * H * k) - 0.02; return p
     def hand(b, side):
         """Where a weapon is held: its place, and the joint it follows (the forearm)."""
         i = next(i for i, (r, q) in enumerate(b.S.J) if r in ('arm', 'off', 'bow', 'aim', 'draw') and np.sign(q[0]) == side); r, q = b.S.J[i]; e = b.S.J[i + 1][1]; key = (r, tuple(round(float(v), 4) for v in q)); b.after[key] = (1.0, 1.0, e[1], e[2]); return tuple(b.M['hand'][side]), (r, q)
@@ -164,8 +200,16 @@ for nm in NAMES:
         polys = [tuple(q.vertices) for q in p.lo.polygons]; k = np.linalg.norm(np.ptp(p.G, 0)) / max(1e-6, np.linalg.norm(np.ptp(p.V, 0))) * p.gain; W = p.V.copy()
         if i == 0 and b.S is not None: hd = b.S.J1 if hasattr(b.S, 'J1') else None
         V.append(W * k + [i * 9, 0, 0]); F += [tuple(q + n for q in x) for x in polys]; own += [i] * len(polys); n += len(p.V)
+    hand = all(getattr(p, 'exact', False) for p in b.parts) and all(len(q) == 3 for q in F)
+    if hand:
+        VV, own_ = np.concatenate(V), np.array(own); C = VV[np.array(F)].mean(1); region, finer = np.zeros(len(F), int), np.ones(len(F))
+        for i, p in enumerate(b.parts):
+            m = own_ == i; k = np.linalg.norm(np.ptp(p.G, 0)) / np.linalg.norm(np.ptp(p.V, 0)) * p.gain; y = C[m, 1] / k / getattr(p, 'H', 1e9)
+            if hasattr(p, 'H'): a = np.abs(C[m, 0] - i * 9) / k / p.H; g = np.where((y > 0.842) & (a < 0.09), 1, 0); g = np.where((y > 0.955) & (a < 0.09), 2, g); region[m] = g; finer[m] = np.choose(g, [1.0, 1.75, 1.25]) * np.where(y < 0.012, 0.45, 1.0)
+            else: region[m] = 3; finer[m] = 1.1
+        uv, loops = charts(VV, F, own, region, finer)
     me = mesh(np.concatenate(V), F); o = bpy.data.objects.new('flat', me); sc.collection.objects.link(o); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=0.0, scale_to_bounds=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=2.2 / SIZE, margin_method='FRACTION', shape_method='CONCAVE', rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
-    uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers.active.data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); loops = [list(p.loop_indices) for p in me.polygons]; bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
+    flat = np.empty(len(me.loops) * 2, np.float32); me.uv_layers.active.data.foreach_get('uv', flat); uv, loops = (uv, loops) if hand else (flat.reshape(-1, 2), [list(p.loop_indices) for p in me.polygons]); bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
     img = bpy.data.images.new('bake', SIZE, SIZE, alpha=True, float_buffer=True); img.colorspace_settings.name = 'Non-Color'; mt = bpy.data.materials.new('target'); mt.use_nodes = True; tn = mt.node_tree.nodes.new('ShaderNodeTexImage'); tn.image = img; mt.node_tree.nodes.active = tn
     P = {k: np.zeros((SIZE, SIZE, 4), np.float32) for k in ('paint', 'mask', 'normal', 'sky')}; t1 = time.time(); GROUND.hide_render = False
     for i, p in enumerate(b.parts):
@@ -179,7 +223,7 @@ for nm in NAMES:
             if what == 'normal':      # turned along with the limb
                 g = a[..., :3] * 2 - 1; g = np.stack([g[..., 0], g[..., 2], -g[..., 1]], -1); g = np.einsum('yxij,yxj->yxi', p.turned.reshape(SIZE, SIZE, 3, 3), g); g /= np.linalg.norm(g, axis=-1, keepdims=True) + 1e-6; a[..., :3] = np.stack([g[..., 0], -g[..., 2], g[..., 1]], -1) * 0.5 + 0.5
             if what == 'mask' and p.show:
-                q = P['paint'][..., :3]; w = hue_mask(q, b.shift_hue or (22 if b.camo else 0)); w = hue_mask(q, 44) if w[p.cover].mean() < (0.05 if b.drab < 1 or b.camo else 0.004) else w; w = w * (b.team is not None); a[..., 0] = w; top = q.max(-1); ref = np.median(top[p.cover & (w > 0.6)]) if (p.cover & (w > 0.6)).sum() > 60 else 0.25; light_ = np.clip(top / ref, 0.25, 2.0)[..., None]; grey = light_ * 0.434 * b.drab
+                q = P['paint'][..., :3]; w = hue_mask(q, b.shift_hue or (22 if b.camo else 0)); w = hue_mask(q, 44) if w[p.cover].mean() < (0.05 if b.drab < 1 or b.camo else 0.004) else w; w = a[..., 0].copy() if getattr(p, 'exact', False) else w; w = w * (b.team is not None); a[..., 0] = w; top = q.max(-1); ref = np.median(top[p.cover & (w > 0.6)]) if (p.cover & (w > 0.6)).sum() > 60 else 0.25; light_ = np.clip(top / ref, 0.25, 2.0)[..., None]; grey = light_ * 0.434 * b.drab
                 if b.camo and p.spot is not None and b.camo[2] == 0:      # canvas: wings go by their shape, the rest by any trace of blue, and the shade the picture model invented is flattened
                     x = np.abs(p.spot[..., 0]); far = np.percentile(x[p.cover], 99); wood = q[..., 0] > q[..., 2] * 1.35 + 0.004; w = np.where(~wood & ((x > far * 0.16) | (q[..., 2] > q[..., 0] * 1.06)), 1.0, w); foot = p.spot[..., 1]; w = np.where(foot < np.percentile(foot[p.cover], 1) + 0.20 * np.ptp(np.percentile(foot[p.cover], [1, 99])), q[..., 2] > np.maximum(q[..., 0], 0.01) * 1.5, w); light_ = 0.72 + 0.28 * np.clip(light_, 0.25, 1.4) ** 0.6; grey = light_ * 0.434 * b.drab
                 if b.camo and p.spot is not None: c, much, fine_ = b.camo; k = (patches(p.spot, fine_) < much)[..., None].astype(np.float32); grey = grey * (1 - k) + light_ * np.array(c) * k; a[..., 0] = w * (1 - k[..., 0])

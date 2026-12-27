@@ -38,6 +38,11 @@ async function ores(W) {
   for (const [name, p] of Object.entries(info.pieces)) { const g = geo[name] = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(bytes(p.pos)), (v) => v / 8192), 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(new Uint16Array(bytes(p.uv)), (v, i) => (i & 1 ? 1 - v / 65535 : v / 65535)), 2)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(p.tri)), 1)); g.computeVertexNormals(); g.computeBoundingSphere(); }
   return { geo, colour: part(0, true), normal: part(1), mask: part(2) };
 }
+/** The pictures of one explosion (tools/art/boom.py), eight across: light from the right, the left, above + thickness; from the front, fire, from behind; and where everything moves next. */
+export async function boomSheets(name, W) {
+  const [a, b, f, m] = await Promise.all([['', W], ['-a', W], ['-f', W], ['-m', 9999]].map(([e, w]) => pixels(`boom-${name}${e}.webp`, w))); for (let i = 0, n = a.data.length; i < n; i += 4) { a.data[i + 3] = b.data[i]; b.data[i] = b.data[i + 1]; b.data[i + 1] = f.data[i]; }
+  return [a, b, m].map(({ data, w, h }) => { const t = new THREE.DataTexture(data, w, h); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; });
+}
 let ready = null;
 export const TEX = {};
 export function loadTextures(level = 'high') { const W = level === 'low' ? 256 : 512; TEX.cell = W; TEX.big = level === 'high' ? 1024 : W; return (ready ||= Promise.all([strip('build.webp', W, true), strip('build-n.webp', W), strip('ground.webp', W, true), strip('ground-n.webp', W), plants(level === 'low' ? 1024 : 2048), billows(level === 'low' ? 768 : 1536), people('folk', W, 4), import('./troops.js').then((m) => m.loadFigures()), woods({ low: 160, mid: 256, high: 384 }[level] || 256), ores(W)]).then(([build, buildN, ground, groundN, leaf, smoke, folk, figures, wood, ore]) => Object.assign(TEX, { woods: wood, ore, folk, figures, build, buildN, ground, groundN, plants: leaf, smoke }))); }
