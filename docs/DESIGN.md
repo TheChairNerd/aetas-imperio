@@ -141,14 +141,21 @@ Straight from device to device (WebRTC); if that fails, through the party server
 
 ## Watching a match
 
-Whoever has the code of a table can also watch: "Watch" at the door, or the address with `?watch=CODE`. Up to seven people, before the match or in the middle of it.
+Anybody may watch any match that is being played on the internet; nobody has to be asked. "Play with friends" lists them all, the most watched first. Up to sixteen
+people for each match, from the start or in the middle of it; four of the places are kept for friends who have the code.
+
+- **The list.** While a match runs, the browser that keeps the table shows it at the meeting place (`show`): the players' names, the land, the kind of game, how long it has
+  been going, how many watch. Whatever nobody has shown for two minutes disappears (`src/ui/live.js`, `browse` in `src/net/online.js`).
+- **The code** leads straight to a friend's table, and it is needed for a seat there. The list never gives it away: a match has a second word of eight letters, its eye, which is
+  good for watching and for nothing else (`?watch=EYE`). The referee asks for the code before it gives anybody a seat (`guarded`).
+- **No fuss.** Strangers come and go without a word for each of them; now and then the players read how many there are. Whom the host sends away stays away.
 
 - **Coming late.** Every device plays the same match, so one of the players' devices can hand over a picture of it (`src/net/snap.js`, 40 to 100 KB). The referee
   orders it with a turn (`{ k: 'look' }`) that everybody plays, because at that moment every device has to forget the ways it remembered; otherwise the copy
   would walk differently a little later. A match younger than half a minute is simply played from the start. If a device does not answer, the next one is asked.
 - **The screen** (`src/ui/watch.js`): all players with score, people, soldiers and stores; everything is in sight, or only what one player sees. No orders: the referee
   ignores them too.
-- **Talking.** A spectator is heard by nobody but the other spectators until a player lets them in, and any player can take them out again. They can ask. The referee
+- **Talking** is the one thing that needs a player's yes. A spectator hears no player and is heard by nobody but the other spectators until a player lets them in, and any player can take them out again. They can ask. The referee
   holds back both their written lines and their voice. Between matches they can sit down and play, and a player can stand up and only watch.
 
 ## How soldiers behave by themselves

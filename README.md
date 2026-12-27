@@ -15,7 +15,7 @@ friends on one Wi-Fi: PCs, Macs, iPads, tablets and phones in the same match. No
 - **Made for fingers and for a mouse**: everything has a button within reach of a thumb.
 - **Voice between friends**, straight from device to device.
 - **Friends anywhere**: open a table, send the link, play. The matches run between the players' own browsers, and when the host drops out, somebody else takes over.
-- **Watching**: whoever has the code can also just look on, from the start or in the middle of a match. Spectators talk with the players only when a player lets them.
+- **Watching**: every match on the internet is in a list, and anybody can look on, from the start or in the middle. To play at a table you need its code. Spectators talk with the players only when a player lets them.
 
 ## Play offline
 
@@ -38,7 +38,8 @@ pictures in the settings.
 ## Play with friends over the internet
 
 "Play with friends" opens a table with a code of five letters. Friends open the link or type the code. For this, the game needs a small meeting place where the
-browsers find each other; it never sees the match, unless two devices cannot reach each other directly, and then it passes their messages on.
+browsers find each other; it never sees the match, unless two devices cannot reach each other directly, and then it passes their messages on. It also keeps the list of running matches,
+with the names the players have typed, so that anybody can watch one. A match leaves the list when it ends.
 
 - **To try it**: `npm run meet` starts one on this computer, and `npm run dev` finds it by itself.
 - **For your own website**: run `server/meet-here.js` on a server behind https, or put `server/aws/template.yaml` on AWS. Then build the game with the address:

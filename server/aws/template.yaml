@@ -1,7 +1,8 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
   aetas-imperio-match - where friends on the internet find each other (server/meet.js). One Lambda (Node 22, arm64) behind an API Gateway
-  WebSocket API, and one DynamoDB table with open tables and connections, which expire after six hours. No accounts, no names, nothing is kept.
+  WebSocket API, and one DynamoDB table with open tables and connections, which expire after six hours,
+  and the list of running matches (the names players have typed, the land), which goes when a match ends. No accounts, nothing is kept.
   The matches and the voices run between the browsers; only devices that cannot reach each other send their messages through here.
   Idle cost is about zero.
 

@@ -17,24 +17,39 @@ async function both(set, before, after, orders = {}) {
 
 describe.concurrent('a picture of a match', () => {
   it('goes on exactly like the match: two realms from the first age', async () => { const { A, sent } = await both(setup(2), 7000, 2400); expect(A.ents.length).toBeGreaterThan(40); expect(sent.length).toBeLessThan(120000); }, 40000);
-  it('also on the water, in a harsh winter', async () => { const { A } = await both(setup(3, { map: 'islands', mode: 'greatwinter', age: 3 }), 6800, 2600); expect(A.year).toBeGreaterThan(0); }, 40000);
+  it('also on the water, in a harsh winter', async () => { const set = setup(3, { map: 'twinisles', mode: 'greatwinter', age: 3 }), S = createSim(set), wet = (() => { for (let r = 4; r < S.N / 2; r++) for (const [i, j] of [[r, 0], [0, r], [-r, 0], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) { const x = S.N / 2 + i, y = S.N / 2 + j; if (step(S, [{ k: 'cheat', p: 0, what: 'units', type: 'galley', n: 4, x, y }]) || S.ents.filter((e) => e.type === 'galley').length > 3) return { x, y }; } })(); expect(wet).toBeTruthy(); const { A } = await both(set, 6800, 2600, { 5400: [0, 1, 2].map((p) => ({ k: 'cheat', p, what: 'units', type: 'galley', n: 4, ...wet })) }); expect(A.year).toBeGreaterThan(0); expect(A.players.reduce((n, p) => n + p.tally.lost, 0)).toBeGreaterThan(0); }, 40000);
   it('also when something is learned at the very next step', async () => { await both(setup(2, { age: 5, mode: 'fullstores' }), 2000, 300, { '+1': [cheat(0, 'techs'), cheat(1, 'techs')] }); }, 40000);
   it('also in the last age, with governments, machines and missiles', async () => { const { A } = await both(setup(3, { age: 7, mode: 'fullstores' }), 5000, 2400, { 40: [cheat(0, 'nuke'), cheat(1, 'army', { n: 20 })], 900: [cheat(2, 'army', { n: 20 })] }); expect(A.players.some((p) => p.charter > 6)).toBe(true); }, 40000);
 });
 
 /** A table with a clock of its own. Every device plays its turns; whoever is asked for a picture sends it. */
-function hall(names) {
-  let t = 1000; const room = createRoom({ realms: R, now: () => t }), all = [];
-  function device(name, watch = false) {
+function hall(names, guarded = false) {
+  let t = 1000; const room = createRoom({ realms: R, now: () => t, guarded }), all = [];
+  function device(name, watch = false, code = 'party') {
     const d = { name, watch, room: null, S: null, turns: [], next: 0, id: null, seat: null, opened: 0, snaps: 0, heard: [], lines: [], silent: false, tell: (m) => room.hear(d.pid, m), of: (k) => d.heard.filter((m) => m.t === k),
       play(max = 1e9) { while (d.S && d.turns.length && max--) { const c = d.turns.shift(); for (const q of c) if (q.k === 'look' && q.by === d.seat && !d.silent) { d.asked = (d.asked || 0) + 1; d.tell({ t: 'snap', id: d.id, turn: d.S.tick / 2, data: pack(d.S) }); } step(d.S, c); step(d.S, []); if (d.S.tick % 200 === 0) d.tell({ t: 'sum', tick: d.S.tick, h: fingerprint(d.S) }); } },
       hear(m) { if (m.t === 'room') d.room = m; else if (m.t === 'go') { const log = new Map(m.log); if (m.snap || !(m.id === d.id && m.from === d.next)) { d.id = m.id; d.S = m.snap ? unpack(m.snap, m.setup) : createSim(m.setup); d.turns = []; d.opened++; if (m.snap) d.snaps++; } for (let i = m.from; i < m.turn; i++) d.turns.push(log.get(i) || []); d.next = m.turn; d.seat = m.seat; } else if (m.t === 'turn') { if (d.id) { expect(m.n).toBe(d.next); d.turns.push(m.c || []); d.next++; } } else d.heard.push(m); },
-      join() { d.send = (m) => d.hear(structuredClone(m)); d.pid = room.join({ key: 'key-of-' + name, name, realm: R[all.length % R.length], have: d.id ? d.next : -1, id: d.id, send: d.send, watch: d.watch }); return d; }, drop() { room.leave(d.pid, d.send); } }; all.push(d); return d.join();
+      join() { d.send = (m) => d.hear(structuredClone(m)); d.pid = room.join({ key: 'key-of-' + name, name, realm: R[all.length % R.length], have: d.id ? d.next : -1, id: d.id, send: d.send, watch: d.watch, code }); return d; }, drop() { room.leave(d.pid, d.send); } }; all.push(d); return d.join();
   }
   const players = names.map((n) => device(n)); players[0].tell({ t: 'set', set: { seed: 77, size: 'small', cheats: true } });
   return { room, all, players, device, run(ms, each) { for (let i = 0; i < ms; i += 50) { t += 50; room.beat(); if (each) each(i); else for (const d of all) d.play(); } }, start() { players[0].tell({ t: 'start' }); room.close(); t += 2500; } };
 }
 const same = (...l) => { for (const d of l) { d.play(); expect(d.S.tick).toBe(l[0].S.tick); expect(fingerprint(d.S)).toBe(fingerprint(l[0].S)); } }, march = (d) => d.tell({ t: 'cmd', c: { k: 'go', ids: d.S.ents.filter((e) => e.p === d.seat && e.unit).map((e) => e.id).slice(0, 3), x: 30, y: 30, p: d.seat } });
+
+describe('a table on the internet', () => {
+  it('lets anybody watch, but gives a seat only to those who have the code', () => {
+    const h = hall(['Ada', 'Bo'], true), eve = h.device('Eve', false, ''); expect(eve.of('full')[0]).toMatchObject({ watch: true }); expect(eve.of('full')[0].why).toMatch(/code/); expect(h.room.room.seats).toHaveLength(2); const w = h.device('Wim', true, ''), f = h.device('Fay', true); expect([w.room.code, f.room.code]).toEqual(['', 'party']);
+    w.tell({ t: 'sit' }); f.tell({ t: 'sit' }); expect(h.room.room.seats.map((s) => s.name)).toEqual(['Ada', 'Bo', 'Fay']); expect(w.room.watching).toBe(true); expect(h.room.card()).toBe(null); h.start(); expect(h.room.card()).toMatchObject({ map: 'twinbanks', eyes: 1, seats: [{ name: 'Ada', ai: false }, { name: 'Bo' }, { name: 'Fay' }] }); expect(JSON.stringify(h.room.card())).not.toMatch(/party|key-of/);
+  });
+  it('has room for sixteen who watch, and keeps some of it for friends', () => {
+    const h = hall(['Ada', 'Bo'], true); h.start(); const l = Array.from({ length: 13 }, (_, i) => h.device('Guest' + i, true, '')); expect(l.map((d) => d.of('full').length)).toEqual([...Array(12).fill(0), 1]); const f = Array.from({ length: 5 }, (_, i) => h.device('Friend' + i, true)); expect(f.map((d) => d.of('full').length)).toEqual([0, 0, 0, 0, 1]);
+    expect(h.players[1].of('news').map((m) => m.text)).toEqual(['Somebody is watching your match', 'Friend0 is watching', 'Friend1 is watching', 'Friend2 is watching', 'Friend3 is watching']); expect(l[3].of('news').filter((m) => /Guest/.test(m.text))).toEqual([]);
+  });
+  it('lets the host send a stranger away for good, and hears a stranger who asks to talk only now and then', () => {
+    const h = hall(['Ada', 'Bo'], true), [a, b] = h.players; h.start(); const w = h.device('Wim', true, ''); w.tell({ t: 'ask' }); h.run(30000); w.tell({ t: 'ask' }); expect(b.of('news').filter((m) => m.ask)).toHaveLength(1); h.run(31000); w.tell({ t: 'ask' }); expect(b.of('news').filter((m) => m.ask)).toHaveLength(2); w.tell({ t: 'say', text: 'psst' }); expect(b.of('say')).toEqual([]); same(a, b, w);
+    b.tell({ t: 'drop', pid: w.pid }); expect(w.of('bye')).toEqual([]); a.tell({ t: 'drop', pid: w.pid }); expect(w.of('bye')[0].why).toMatch(/removed/); w.join(); expect(w.of('full')[0].why).toMatch(/removed/); expect(h.room.room.watch).toHaveLength(0);
+  });
+});
 
 describe('spectators at the table', () => {
   it('see the match from the start, count for nothing, and cannot give orders', () => {
