@@ -47,9 +47,10 @@ function ticker(f) { try { const url = URL.createObjectURL(new Blob(['setInterva
 
 /**
  * who: { key, name, realm }. code: the table to join; none: open a new one. Resolves with the line to the referee (as createNet gives it) once there is a table;
+ * watch: only to look on: such a guest never takes the table over, because their device does not know the whole match. After `forsaken` without anybody, on.bye().
  * it carries `table`: { code, host }. on.table() when that changes, on.away(is) when nobody keeps the table for the moment.
  */
-export function goOnline({ who, code = '', realms, url = MEET, force = '', patience = 45000, quiet = QUIET, socket = (u) => new WebSocket(u), rules = RULES }) {
+export function goOnline({ who, code = '', realms, url = MEET, force = '', watch = false, patience = 45000, forsaken = 45000, soon = undefined, quiet = QUIET, socket = (u) => new WebSocket(u), rules = RULES }) {
   return new Promise((yes, no) => {
     let ws = null, up = false, over = false, tries = 0, at = null, room = null, stop = null, left = false, since = 0, asked = 0, known = false, mine = null, pending = null; const T = { code, host: false, away: false }, wires = new Map(), notes = [], say = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); }, on = {};
     const fail = (why) => { over = true; quit(); no(Object.assign(new Error(why), { why })); }, note = (to) => (d) => say({ t: 'to', to, d });
@@ -61,7 +62,7 @@ export function goOnline({ who, code = '', realms, url = MEET, force = '', patie
     }
     function hear(m) {
       if (m.t === 'table') { up = true; tries = 0; const was = T.host; T.code = m.code; T.host = m.host; at = m.at; left = m.left; if (at) away(false); else away(true); if (m.host && !room) keep(known ? net.story() : null); else if (!m.host && room) unkeep(); if (!known) { known = true; yes(net); } else if (was !== m.host) net.redial(was); on.table?.(T); connect(); }
-      else if (m.t === 'no') { if (!known) return fail(m.why); if (m.why === 'none' && T.code) { T.host = true; say({ t: 'open', key: who.key, code: T.code }); } }      // the meeting place has forgotten this table: open it again
+      else if (m.t === 'no') { if (!known) return fail(m.why); if (net.watching) return forsake(); if (m.why === 'none' && T.code) { T.host = true; say({ t: 'open', key: who.key, code: T.code }); } }      // the meeting place has forgotten this table: open it again
       else if (m.t === 'host') { if (at === m.at) return; at = m.at; left = false; away(false); if (mine && (m.taken || mine.way !== 'direct')) mine.end(); connect(); } else if (m.t === 'nohost') { at = null; left = !!m.left; away(true); if (left && mine) mine.end(); } else if (m.t === 'here?') say({ t: 'here' });
       else if (m.t === 'gone') { for (const w of [...wires.values()]) if (w.to === m.id && w.way !== 'direct') w.end(); if (mine && at === m.id && mine.way !== 'direct') mine.end(); } else if (m.t === 'from') read(m.from, m.d);
     }
@@ -72,7 +73,7 @@ export function goOnline({ who, code = '', realms, url = MEET, force = '', patie
     const reach = () => { const p = pending = { readyState: 0, send: (s) => p.w?.send(s), close() { p.readyState = 3; if (pending === p) pending = null; p.w?.close(); } }; setTimeout(connect, 0); return p; };
     // ── the keeper: the referee, and a line to every guest ──
     function admit(s) { let pid = null; const send = (m) => { if (s.readyState === 1) s.send(JSON.stringify(m)); }; s.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (!room) return; if (pid != null) return room.hear(pid, m); if (m.t !== 'hello' || typeof m.key !== 'string' || m.key.length < 8) return; if (m.rules !== rules) return send({ t: 'full', why: 'You and your friend have different versions of the game. Load the page again, both of you, and it will fit.' }); pid = room.join({ ...m, send }); }; s.onclose = () => { if (pid != null) room?.leave(pid, send); }; }
-    function keep(story) { room = createRoom({ code: T.code, realms, resume: story }); stop = ticker(() => room?.beat()); } function unkeep() { const list = [...wires.values()]; room?.close(); room = null; stop?.(); stop = null; for (const w of list) w.close(); }
+    function keep(story) { room = createRoom({ code: T.code, realms, resume: story, soon }); stop = ticker(() => room?.beat()); } function unkeep() { const list = [...wires.values()]; room?.close(); room = null; stop?.(); stop = null; for (const w of list) w.close(); }
     /** The keeper's own seat: a line that never leaves the page. */
     const inside = () => { const a = { readyState: 0, send: (s) => queueMicrotask(() => b.onmessage?.({ data: s })), close() { if (a.readyState === 3) return; a.readyState = b.readyState = 3; b.onclose?.(); } }, b = { readyState: 1, send: (s) => queueMicrotask(() => { if (a.readyState === 1) a.onmessage?.({ data: s }); }) }; admit(b); setTimeout(() => { if (a.readyState) return; a.readyState = 1; a.onopen?.(); }, 0); return a; };
     function read(from, d) {
@@ -81,10 +82,10 @@ export function goOnline({ who, code = '', realms, url = MEET, force = '', patie
       if (w) w.note(d); else if (d.k !== 'bye' && notes.length < 60) notes.push({ d, t: now() });      // an address that has overtaken its call
     }
 
-    const net = createNet('', who, { wire: () => (T.host && room ? inside() : reach()), more: () => ({ rules }), ice: ICE }), shut = net.close; net.table = T; net.around = on; net.way = () => (T.host ? 'host' : mine?.way || '');
+    const net = createNet('', who, { wire: () => (T.host && room ? inside() : reach()), more: () => ({ rules }), ice: ICE, watch }), shut = net.close; net.table = T; net.around = on; net.way = () => (T.host ? 'host' : mine?.way || '');
     // nobody keeps the table: after a while, ask for it. In a match soon, at the table later, because the keeper may only be sending the code to somebody
-    const watch = setInterval(() => { if (over || T.host || !up || net.up) { if (net.up) since = 0; return; } since ||= now(); const wait = left ? 0 : net.link && net.story().match ? Math.min(4000, patience) : patience; if (now() - since > wait && now() - asked > 3000 + Math.random() * 700) { asked = now(); say({ t: 'take', key: who.key, code: T.code }); } }, 400), life = setInterval(() => say({ t: 'ping' }), 4 * 60e3);
-    function quit() { over = true; clearInterval(watch); clearInterval(life); unkeep(); say({ t: 'leave' }); const s = ws; ws = null; if (s) { s.onclose = s.onmessage = null; setTimeout(() => s.close(), 50); } if (typeof removeEventListener === 'function') { removeEventListener('pagehide', bye); document.removeEventListener('visibilitychange', wake); } }
+    const forsake = () => { if (over) return; quit(); net.on.bye?.({ t: 'bye', why: 'The players have left, and the table is closed.' }); }, eye = setInterval(() => { if (over || T.host || !up || net.up) { if (net.up) since = 0; return; } since ||= now(); if (net.watching) { if (now() - since > forsaken) forsake(); return; } const wait = left ? 0 : net.link && net.story().match ? Math.min(4000, patience) : patience; if (now() - since > wait && now() - asked > 3000 + Math.random() * 700) { asked = now(); say({ t: 'take', key: who.key, code: T.code }); } }, 400), life = setInterval(() => say({ t: 'ping' }), 4 * 60e3);
+    function quit() { over = true; clearInterval(eye); clearInterval(life); unkeep(); say({ t: 'leave' }); const s = ws; ws = null; if (s) { s.onclose = s.onmessage = null; setTimeout(() => s.close(), 50); } if (typeof removeEventListener === 'function') { removeEventListener('pagehide', bye); document.removeEventListener('visibilitychange', wake); } }
     net.close = () => { shut(); setTimeout(quit, 200); }; const bye = (e) => { if (!e.persisted) say({ t: 'leave' }); }, wake = () => { if (!document.hidden && !ws && !over) { tries = 0; dial(); } }; if (typeof addEventListener === 'function') { addEventListener('pagehide', bye); document.addEventListener('visibilitychange', wake); }
     dial();
   });

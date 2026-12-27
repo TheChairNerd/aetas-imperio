@@ -59,6 +59,17 @@ and fish with a brush, sets buildings, people, animals and relics for any side, 
 - Every mode (placing a building, rally point) has a visible Done / Cancel button. Nothing depends on Esc or a right click.
 - Mouse and keyboard keep the habits of the genre: right click orders, drag boxes, Ctrl+number groups.
 
+### On a phone
+
+The land comes first; everything else sits in two slim bars at the edges. Held sideways: a bar left (stores, clock, idle, army, select) and
+a bar right (menu, voice, talk, map, build). Held upright: stores and menu on top, the buttons at the bottom under the thumbs.
+
+- Each button is an icon with one small word. A panel (build, orders, map, ranking) opens only when tapped, one at a time, and closes when the land is touched.
+- A chosen building opens its own panel at once. While a finger moves the land, open panels fade.
+- The map button is a small live map; it blinks red when something of yours is under attack.
+- The map editor has the same bars; its tools are a strip to swipe.
+- Tablets and computers keep the corner layout. The switch is made in `src/ui/hud.js` (`small`) and at the end of `src/ui/style.css`: up to 600 px wide upright, up to 500 px high sideways.
+
 ## How it is built
 
 | Part | Rule |
@@ -127,6 +138,28 @@ The later ages have a second orchestra (`tools/audio/later.py`), their own piece
 ## Voice between friends
 
 Straight from device to device (WebRTC); if that fails, through the party server. The browser allows the microphone only on the https address.
+
+## Watching a match
+
+Whoever has the code of a table can also watch: "Watch" at the door, or the address with `?watch=CODE`. Up to seven people, before the match or in the middle of it.
+
+- **Coming late.** Every device plays the same match, so one of the players' devices can hand over a picture of it (`src/net/snap.js`, 40 to 100 KB). The referee
+  orders it with a turn (`{ k: 'look' }`) that everybody plays, because at that moment every device has to forget the ways it remembered; otherwise the copy
+  would walk differently a little later. A match younger than half a minute is simply played from the start. If a device does not answer, the next one is asked.
+- **The screen** (`src/ui/watch.js`): all players with score, people, soldiers and stores; everything is in sight, or only what one player sees. No orders: the referee
+  ignores them too.
+- **Talking.** A spectator is heard by nobody but the other spectators until a player lets them in, and any player can take them out again. They can ask. The referee
+  holds back both their written lines and their voice. Between matches they can sit down and play, and a player can stand up and only watch.
+
+## How soldiers behave by themselves
+
+`eager()` in `src/sim/sim.js` says how far somebody looks for a fight of their own accord: attack: as far as they see; defend: four tiles, and back to the place afterwards;
+stand: only what is in reach; peace: never. At peace a fight is dropped at once, also in the middle of a march or when they are hit; only an attack ordered
+afterwards counts, and it ends with that one enemy. On a touch screen people at peace attack only when the finger is right on somebody. `test/stance.test.js` tries every stance with every kind of unit.
+
+## The codes for trying things out
+
+They are hidden. Pressing 9 three times brings them out, and hides them again; on a phone or tablet three quick taps on the clock do it. With friends they only work when the host allows them at the table.
 
 ## Pictures on http and https
 

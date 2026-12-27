@@ -1,0 +1,36 @@
+// The four stances, for soldiers of every kind: on foot, with bows, on horses, on ships, in the air and in tanks.
+// Peace means peace: whoever is set to it never chooses a fight, lays down the one they are in, and fights only when told to.
+import { describe, it, expect } from 'vitest';
+import { createSim, step, apply, addUnit, stat } from '../src/sim/sim.js';
+import { K, T } from '../src/sim/map.js';
+import { UNITS } from '../src/sim/data.js';
+
+const [ATTACK, DEFEND, STAND, PEACE] = [0, 1, 2, 3], LAND = ['warden', 'hewer', 'fowler', 'outrider', 'tank', 'trooper', 'flyer'], SHIPS = Object.keys(UNITS).filter((k) => UNITS[k].sea && UNITS[k].atk && !UNITS[k].burst && !UNITS[k].min && UNITS[k].cls !== 'folk' && k !== 'fishboat').slice(0, 2);
+/** An empty plain (or an empty sea) with nobody on it but those we put there. */
+function field(sea = false) { const S = createSim({ seed: 5, size: 'small', map: 'twinbanks', mode: 'conquest', age: 8, last: 8, players: [0, 1].map((i) => ({ name: 'P' + i, realm: ['aldermark', 'meshet'][i], team: i, ai: null })) }); S.terrain.fill(sea ? T.LAKE : T.GRASS); S.nodeK.fill(0); S.solid.fill(0); S.at.fill(0); S.height.fill(0); for (const e of S.ents) if (e.unit) e.hp = 0; S.ver++; step(S); return S; }
+const run = (S, n, f) => { for (let i = 0; i < n; i++) { step(S); f?.(); } }, stance = (S, u, v) => apply(S, { p: u.p, k: 'stance', ids: [u].flat().map((e) => e.id), v }), go = (S, u, c) => apply(S, { p: u.p, k: 'go', ids: [u.id], ...c }), full = (S, e) => stat(S, e.p, e.type).hp;
+/** Somebody of ours and enemies who never fight back, in a row to the right. */
+function scene(type, v, ...at) { const sea = !!UNITS[type].sea, S = field(sea), m = S.N / 2, u = addUnit(S, 0, type, m, m), foes = at.map((d) => { const e = addUnit(S, 1, sea ? 'cog' in UNITS ? 'cog' : type : 'warden', m + d, m); e.stance = PEACE; e.hp = 9999; return e; }); if (v != null) stance(S, { ...u, id: u.id, p: 0 }, v); return { S, m, u, foes, calm: () => foes.every((e) => e.hp === 9999) }; }
+
+describe.each([...LAND, ...SHIPS])('%s set to peace', (type) => {
+  it('does not attack whoever stands beside, walks past or hits', () => { const { S, u, foes, calm } = scene(type, PEACE, 2, 4); run(S, 200); expect(calm()).toBe(true); foes[0].stance = ATTACK; run(S, 60); expect(calm()).toBe(true); u.hp = full(S, u); });
+  it('marches through enemies without a blow, also on an attack march', () => { const { S, m, u, calm } = scene(type, PEACE, 5); go(S, u, { x: m + 10, y: m + 2, amove: true }); run(S, 400); expect(calm()).toBe(true); expect(u.x).toBeGreaterThan(m + 7); });
+  it('lays down the fight of an attack march, and marches on', () => { const { S, m, u, foes } = scene(type, ATTACK, 5, 6); go(S, u, { x: m + 14, y: m + 1, amove: true }); run(S, 160, () => { if (u.order.k === 'attack' && !u.seen) u.seen = true; }); expect(u.seen).toBe(true); stance(S, u, PEACE); expect(u.order.k).not.toBe('attack'); run(S, 30); const hp = foes.map((e) => e.hp); run(S, 300); expect(foes.map((e) => e.hp)).toEqual(hp); expect(u.x).toBeGreaterThan(m + 9); });
+  it('lays down a fight that was ordered', () => { const { S, u, foes } = scene(type, ATTACK, 4); go(S, u, { id: foes[0].id, x: foes[0].x, y: foes[0].y }); run(S, 120); expect(foes[0].hp).toBeLessThan(9999); stance(S, u, PEACE); run(S, 30); const hp = foes[0].hp; run(S, 200); expect(foes[0].hp).toBe(hp); });
+  it('still obeys an order to attack, and stops when that enemy is dead', () => { const { S, u, foes } = scene(type, PEACE, 4, 5.5); go(S, u, { id: foes[0].id, x: foes[0].x, y: foes[0].y }); foes[0].hp = 1; run(S, 200); expect(foes[0].hp).toBeLessThanOrEqual(0); expect(foes[1].hp).toBe(9999); expect(u.order.k).toBe('idle'); });
+});
+
+describe('peace', () => {
+  it('holds beside a friend who is guarded, and on patrol', () => { const { S, m, u, foes, calm } = scene('warden', PEACE, 4), f = addUnit(S, 0, 'warden', m + 1, m); f.stance = PEACE; go(S, u, { id: f.id, x: f.x, y: f.y, guard: true }); run(S, 200); expect(calm()).toBe(true); go(S, u, { x: m + 8, y: m, patrol: true }); run(S, 400); expect(calm()).toBe(true); expect(foes[0].hp).toBe(9999); });
+  it('ends the fight of a guard', () => { const { S, m, u, foes } = scene('warden', ATTACK, 4), f = addUnit(S, 0, 'warden', m, m + 1.5); f.stance = PEACE; go(S, u, { id: f.id, x: f.x, y: f.y, guard: true }); run(S, 120); expect(foes[0].hp).toBeLessThan(9999); stance(S, u, PEACE); const hp = foes[0].hp; run(S, 200); expect(foes[0].hp).toBe(hp); expect(u.order.k).toBe('guard'); });
+  it('also silences guns that shell the ground, and forgets attacks that wait in line', () => { const { S, m, u, foes } = scene('stonecaster', ATTACK, 7); go(S, u, { x: m + 7, y: m, shell: true }); run(S, 200); expect(foes[0].hp).toBeLessThan(9999); stance(S, u, PEACE); run(S, 60); const hp = foes[0].hp; run(S, 200); expect(foes[0].hp).toBe(hp); const w = addUnit(S, 0, 'warden', m, m + 3); go(S, w, { x: m + 1, y: m + 3 }); go(S, w, { id: foes[0].id, x: m + 7, y: m, add: true }); stance(S, w, PEACE); run(S, 200); expect(foes[0].hp).toBe(hp); });
+  it('is not inherited by somebody who changes sides', () => { const { S, u, foes } = scene('friar', null, 4), P = S.players[1]; for (const t of Object.keys(P.techs)) P.techs[t] = false; P.stats = {}; go(S, u, { id: foes[0].id, x: foes[0].x, y: foes[0].y }); foes[0].hp = 50; run(S, 900); expect(foes[0].p).toBe(0); expect(foes[0].stance).toBe(ATTACK); });
+});
+
+describe('the other stances', () => {
+  it('attack goes after what it sees, defend only what comes near, stand only what is in reach', () => { const hit = (v, d) => { const { S, u, foes, m } = scene('warden', v, d); run(S, 160); return [foes[0].hp < 9999, Math.abs(u.x - m) > 0.3]; }; expect(hit(ATTACK, 5.5)).toEqual([true, true]); expect(hit(DEFEND, 5.5)).toEqual([false, false]); expect(hit(DEFEND, 3)[0]).toBe(true); expect(hit(STAND, 3)).toEqual([false, false]); expect(hit(STAND, 0.7)[0]).toBe(true); });
+  it('stand keeps marching past enemies out of reach, and shoots those within', () => { const { S, m, u, foes } = scene('warden', STAND, 6); foes[0].y = foes[0].py = m + 4; go(S, u, { x: m + 12, y: m, amove: true }); run(S, 500); expect(u.x).toBeGreaterThan(m + 11); expect(foes[0].hp).toBe(9999); const b = scene('fowler', STAND, 6); go(b.S, b.u, { x: b.m + 1, y: b.m, amove: true }); run(b.S, 260); expect(b.foes[0].hp).toBeLessThan(9999); });
+  it('stand obeys an order to attack somebody far away', () => { const { S, u, foes } = scene('warden', STAND, 6); go(S, u, { id: foes[0].id, x: foes[0].x, y: foes[0].y }); run(S, 200); expect(foes[0].hp).toBeLessThan(9999); });
+  it('defend is not led far away, neither at its post nor on an attack march', () => { for (const march of [false, true]) { const { S, m, u, foes } = scene('warden', DEFEND, 3); if (march) go(S, u, { x: m, y: m + 1, amove: true }); let far = 0; run(S, 500, () => { foes[0].x = foes[0].px = Math.min(m + 20, u.x + 2.5); foes[0].y = foes[0].py = u.y; far = Math.max(far, Math.hypot(u.x - m, u.y - m)); }); expect(far, String(march)).toBeLessThan(6.5); } });
+  it('attack goes on to the next enemy by itself', () => { const { S, u, foes } = scene('warden', ATTACK, 2, 5); go(S, u, { id: foes[0].id, x: foes[0].x, y: foes[0].y }); foes[0].hp = 1; run(S, 260); expect(foes[1].hp).toBeLessThan(9999); });
+});

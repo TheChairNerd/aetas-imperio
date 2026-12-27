@@ -15,6 +15,7 @@ friends on one Wi-Fi: PCs, Macs, iPads, tablets and phones in the same match. No
 - **Made for fingers and for a mouse**: everything has a button within reach of a thumb.
 - **Voice between friends**, straight from device to device.
 - **Friends anywhere**: open a table, send the link, play. The matches run between the players' own browsers, and when the host drops out, somebody else takes over.
+- **Watching**: whoever has the code can also just look on, from the start or in the middle of a match. Spectators talk with the players only when a player lets them.
 
 ## Play offline
 
@@ -76,7 +77,7 @@ The host's PC only passes messages on; close the window to end the party. A play
 | What is it? | hold a finger on any button | point at it |
 
 `Play alone` sets up a match against the computer. `Make a land` opens the editor; every land has a short code, so the same one can be played again.
-For trying things out, open the message window in a match and use its cheat pages, or type `army 20`, `gold 5000`, `age 7`, `map` or `speed 4`.
+For trying things out, press 9 three times in a match (on a phone or tablet, tap the clock three times). That shows a button with cheat pages, where you can also type `army 20`, `gold 5000`, `age 7`, `map` or `speed 4`.
 
 ![The same game in later ages](docs/pictures/later-ages.jpg)
 
