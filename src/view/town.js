@@ -1,7 +1,7 @@
 // The houses of a match: which block model stands for which building, how it goes up, takes harm and comes down. Reads the simulation, never writes to it.
 // Everything is built by the mason (mason.js) in the background; until a house is there one sees its scaffold.
 import * as THREE from 'three/webgpu';
-import { positionWorld, vec3 } from 'three/tsl';
+import { positionWorld, smoothstep, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BUILDINGS } from '../sim/data.js';
 import { stat } from '../sim/sim.js';
@@ -33,6 +33,28 @@ export function createTown({ scene, S, C, Q, land, blocks, fx, built, me, along 
   const wood = new THREE.MeshStandardNodeMaterial({ roughness: 0.9 }); wood.colorNode = shade(vec3(0.36, 0.24, 0.13).mul(n(positionWorld.xy.mul(0.9)).a.mul(0.8).add(0.6)));
   const frames = new Map(), scaffold = (size, h) => { const key = size + '|' + Math.round(h); let g = frames.get(key); if (!g) { const p = [], s = size / 2 - 0.12, bar = (x, y, z, w, a, d) => p.push(new THREE.BoxGeometry(w, a, d).translate(x, y + a / 2, z)), H = Math.min(3.4, Math.max(0.8, h * 0.8)); for (const a of [-1, 1]) for (const b of [-1, 1]) bar(a * s, 0, b * s, 0.06, H, 0.06); for (let y = 0.5; y < H; y += 0.6) for (const a of [-1, 1]) { bar(0, y, a * s, s * 2, 0.045, 0.045); bar(a * s, y, 0, 0.045, 0.045, s * 2); } g = mergeGeometries(p); frames.set(key, g); } const m = new THREE.Mesh(g, wood); m.castShadow = true; return m; };
 
+  // ── the ground they stand on ──
+  const stone = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 }), P = positionWorld, course = P.y.mul(7.5).fract(); stone.colorNode = shade(vec3(0.33, 0.30, 0.26).mul(n(P.xz.add(P.y).mul(0.7)).a.mul(0.7).add(0.62)).mul(smoothstep(0.0, 0.12, course).mul(0.35).add(0.65)));
+  const foot = new THREE.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1, true).rotateY(Math.PI / 4).translate(0, -0.5, 0).toNonIndexed(); foot.computeVertexNormals();
+  /** A wall follows the ground it stands on. */
+  const onWall = (x, y) => Math.max(land.heightAt(x + 0.5, y + 0.5), land.lies(x, y, 1).top - 0.3);
+  /** Evens out the ground for a building and returns how high its floor lies. Under a dock the ground is only cut away, so that its deck stays above it. */
+  function found(e) {
+    const D = BUILDINGS[e.type]; if (D.wall) return onWall(e.tx, e.ty); if (D.afloat) return footing(e.type); const y = land.level(e.tx, e.ty, e.size, D.shore ? 0 : null);
+    for (const o of built.values()) { const far = (o.e.size + e.size) / 2 + 3.2; if (Math.abs(o.e.x - e.x) < far && Math.abs(o.e.y - e.y) < far) o.loose = true; } return footing(e.type) ?? y;
+  }
+  /** Where the ground falls away under an edge, a stone base goes down to it. */
+  function base(b) {
+    const { e } = b, D = BUILDINGS[e.type]; if (!b.mesh) return; if (b.foot) { b.foot.removeFromParent(); b.foot = null; } if (D.shore || D.afloat) return; const deep = b.y - land.lies(e.tx, e.ty, e.size).low; if (deep < 0.05) return;
+    const m = b.foot = new THREE.Mesh(foot, stone); m.castShadow = m.receiveShadow = true; let w = e.size - 0.02, d = w; if (D.wall) { const l = links(e.type, e.tx, e.ty) & 15; w = D.gate ? (l & TURNED ? 0.5 : 1) : l & (EAST | WEST) ? 1 : 0.5; d = D.gate ? (l & TURNED ? 1 : 0.5) : l & (NORTH | SOUTH) ? 1 : 0.5; } m.scale.set(w, deep + 0.12, d); m.position.y = 0.01; b.mesh.add(m);
+  }
+  /** The ground next to it has changed. */
+  function settle(b) {
+    b.loose = false; const { e } = b; if (BUILDINGS[e.type].wall) b.y = onWall(e.tx, e.ty); b.mesh.position.y = b.y; if (b.frame) b.frame.position.y = b.y; if (b.lawn) blocks.drape(b.lawn, e.x, e.y, b.y, land.heightAt); else if (b.rigged) powers.yard(b.t, b.mesh, 1); base(b);
+  }
+  /** The land has been shaped anew, as the map editor does: everything asks for its ground again. */
+  function resettle() { for (const b of built.values()) { b.y = found(b.e); if (b.t) b.t.level = b.y; b.loose = true; } }
+
   // ── which model ──
   const joins = (x, y) => { if (x < 0 || y < 0 || x >= N || y >= N) return false; const o = S.byId.get(S.at[y * N + x]); return !!o && !o.unit && (BUILDINGS[o.type].wall || o.type === 'tower' || o.type === 'guntower'); };
   /** The neighbours of a piece of wall as pieces.js counts them; more(x, y) = what is only wished for. */
@@ -53,7 +75,7 @@ export function createTown({ scene, S, C, Q, land, blocks, fx, built, me, along 
   const facing = (type, tx, ty, size) => { if (!BUILDINGS[type].shore) return 0; const wet = [0, 0, 0, 0], c = (size - 1) / 2; for (let j = -2; j < size + 2; j++) for (let i = -2; i < size + 2; i++) { const x = tx + i, y = ty + j; if (x < 0 || y < 0 || x >= N || y >= N || !S.paths.open(x, y, 50)) continue; const a = i - c, b = j - c, far = 1 / (1 + Math.max(Math.abs(a), Math.abs(b))); if (b > Math.abs(a) - 0.1) wet[0] += far; if (a > Math.abs(b) - 0.1) wet[1] += far; if (-b > Math.abs(a) - 0.1) wet[2] += far; if (-a > Math.abs(b) - 0.1) wet[3] += far; } return wet.indexOf(Math.max(...wet)) * Math.PI / 2; };
   const strip = (b) => { if (b.t) { powers.gone(b.t); powers.away(b.t); b.t.mesh = null; } if (b.mesh) blocks.drop(b.mesh); b.mesh = null; };
   /** A building that flies or goes underground stands there in parts. */
-  function rig(b, harm = 0) { const { e } = b, t = b.t, at = b.mesh?.position.clone(), g = (t.mesh = null, powers.stand(t, b.q, harm, -1, 1 + e.id % 3)); g.position.set(t.x, b.y, t.y); if (at && t.air) g.position.copy(at); if (b.mesh) { powers.gone({ ...t, mesh: b.mesh }); blocks.drop(b.mesh); } b.mesh = t.mesh = g; b.yard = null; powers.yard(t, g, 1); powers.settle(t); scene.add(g); }
+  function rig(b, harm = 0) { const { e } = b, t = b.t, at = b.mesh?.position.clone(), g = (t.mesh = null, powers.stand(t, b.q, harm, -1, 1 + e.id % 3)); g.position.set(t.x, b.y, t.y); if (at && t.air) g.position.copy(at); if (b.mesh) { powers.gone({ ...t, mesh: b.mesh }); blocks.drop(b.mesh); } b.mesh = t.mesh = g; b.yard = b.lawn = null; powers.yard(t, g, 1); powers.settle(t); scene.add(g); base(b); }
   /** Whole again, or with holes in it: harm 0–1. */
   const redo = (b, harm = 0) => { if (b.rigged) rig(b, harm); else { strip(b); dress(b, harm ? blocks.ruined(b.entry, b.rubble, b.q, harm, -1) : blocks.stand(b.entry, b.q)); } };
   const seed = (e) => 1 + e.id % 3, shattered = (b) => (b.rigged ? partsOf(b.q, true, seed(b.e)).at(-1) : { ...b.q, broken: true, seed: seed(b.e) });
@@ -65,16 +87,16 @@ export function createTown({ scene, S, C, Q, land, blocks, fx, built, me, along 
   /** Takes off, lands, closes its doors, calls the menders: whatever the simulation says it is doing. */
   function act(b, alpha) {
     const { e } = b, t = b.t; if (!t || !b.mesh) return; t.mesh = b.mesh; const up = e.sky === 1 || e.sky === 2; if (e.sky) { t.x = e.px + (e.x - e.px) * alpha; t.y = e.py + (e.y - e.py) * alpha; } else { t.x = e.x; t.y = e.y; }
-    if (b.rigged === 'fly') { if (up) { if (!t.air) { if (e.sky === 2) powers.jump(t, 'up'); else powers.rise(t); } else if (!t.air.up) t.air.up = true; } else if (t.air?.up) { b.y = t.level = land.level(e.tx, e.ty, e.size); pave(e, b); powers.sink(t); } t.roam = e.sky === 2; t.cruise = e.sky === 2 && !!e.to && Math.hypot(e.to.x - e.x, e.to.y - e.y) > 1.6 && over(e, t.air || t); }
+    if (b.rigged === 'fly') { if (up) { if (!t.air) { if (e.sky === 2) powers.jump(t, 'up'); else powers.rise(t); } else if (!t.air.up) t.air.up = true; } else if (t.air?.up) { b.y = t.level = found(e); b.loose = true; pave(e, b); powers.sink(t); } t.roam = e.sky === 2; t.cruise = e.sky === 2 && !!e.to && Math.hypot(e.to.x - e.x, e.to.y - e.y) > 1.6 && over(e, t.air || t); }
     else if (b.rigged === 'hide') { const down = e.hid === 1 || e.hid === 2; if (down && !t.hole && e.hid === 2) { powers.jump(t, 'down'); powers.settle(t); } else if (down !== !!t.hole?.down) powers.hide(t, down); }
     if (b.power === 'mend') { const full = stat(S, e.p, e.type).hp, on = e.done && e.hp < full && S.tick - (e.hitAt ?? -999) > 200 && !S.players[e.p].revolt; if (on && !t.mend && e.size > 1 && crews < 9) { powers.mend(t, 1, b.q.team); t.mend.led = true; } else if (!on && t.mend) { powers.away(t); b.mesh.userData.data.mend = 0; } if (t.mend) t.mend.share = Math.max(0.01, 1 - e.hp / full); }
   }
   let crews = 0;
-  function dress(b, g) { const { e } = b; g.position.set(e.x, b.y, e.y); g.rotation.y = b.turn ??= facing(e.type, e.tx, e.ty, e.size); if (e.type === 'field') g.traverse((m) => { m.castShadow = false; }); const D = BUILDINGS[e.type]; if (!D.wall && !D.shore && !D.afloat) { const m = blocks.yardOf(b.entry, b.q, e.x, e.y, b.y, land.heightAt, e.type === 'field' ? 0 : 1); g.add(m); b.yard = m.userData; } else b.yard = null; scene.add(g); b.mesh = g; }
+  function dress(b, g) { const { e } = b; g.position.set(e.x, b.y, e.y); g.rotation.y = b.turn ??= facing(e.type, e.tx, e.ty, e.size); if (e.type === 'field') g.traverse((m) => { m.castShadow = false; }); const D = BUILDINGS[e.type]; if (!D.wall && !D.shore && !D.afloat) { const m = blocks.yardOf(b.entry, b.q, e.x, e.y, b.y, land.heightAt, e.type === 'field' ? 0 : 1); g.add(m); b.yard = m.userData; b.lawn = m; } else b.yard = b.lawn = null; scene.add(g); b.mesh = g; base(b); }
 
   /** Shows a building as it is now, and returns { mesh, y, tall }. alpha = how far between two steps. */
   function show(e, alpha = 1) {
-    let b = built.get(e.id); const D = BUILDINGS[e.type]; if (!b) { b = { e, y: footing(e.type) ?? (D.wall ? land.heightAt(e.x, e.y) : land.level(e.tx, e.ty, e.size)), tall: 1.2, mesh: null, frame: null, name: '', asked: -99, broken: false, near: false }; built.set(e.id, b); pave(e, b); }
+    let b = built.get(e.id); const D = BUILDINGS[e.type]; if (!b) { b = { e, y: found(e), tall: 1.2, mesh: null, frame: null, name: '', asked: -99, broken: false, near: false }; built.set(e.id, b); pave(e, b); }
     if (S.tick - b.asked > 9 || S.tick < b.asked) { b.asked = S.tick; if (b.age !== age(e.p) || (b.line !== line(e.p) && age(e.p) > 5)) pave(e, b); b.wish = wish(e, b); const kind = powers.power(b.wish), all = e.done || e.progress > 0.6 ? partsOf(b.wish) : null; b.next = e.done && all ? kind : ''; b.kind = kind; b.parts = (all || [b.wish]).map((q) => order(q, !b.mesh)); if (!b.next && all) order(b.wish, true); b.want = b.next ? b.parts[0] : order(b.wish, !b.mesh); }
     const full = stat(S, e.p, e.type).hp, harm = e.done && e.type !== 'field' ? Math.min(1, Math.max(0, 1.15 - e.hp / full * 1.5)) : 0;
     if (b.want.ready && !b.want.wrong && b.want.name !== b.name && (room > 0 || !b.mesh) && (!b.next || b.parts.every((o) => o.ready && !o.wrong))) {
@@ -85,6 +107,7 @@ export function createTown({ scene, S, C, Q, land, blocks, fx, built, me, along 
     // Shot at: soot first, then pieces come off; mended again it closes up.
     if (b.mesh && harm > 0.12) { b.rubble ||= order(shattered(b)); if (!b.broken && harm > 0.3 && b.rubble.ready && !b.rubble.wrong) { b.broken = true; redo(b, harm * 0.8); fx.dust(e.x, e.y, Math.min(2, e.size)); if (b.rigged) { order(b.q); order({ ...b.q, broken: true, seed: seed(e) }); } /* for the day it falls */ } } if (b.broken && harm < (b.power === 'mend' ? 0.02 : 0.22)) { b.broken = false; redo(b); } act(b, alpha);
     if (!e.done && !b.frame && e.type !== 'field' && !D.wall && (b.mesh || S.tick - b.asked >= 0)) { b.frame = scaffold(e.size, b.mesh ? b.tall : 1.4); b.frame.position.set(e.x, b.y, e.y); scene.add(b.frame); } if (e.done && b.frame) { scene.remove(b.frame); b.frame = null; fx.dust(e.x, e.y, e.size); }
+    if (b.loose && b.mesh && !b.t?.air) settle(b);
     if (b.mesh) {
       const d = b.mesh.userData.data; d.raised = e.done ? 1 : 0.1 + e.progress * 0.9; d.burnt = Math.min(1, harm * 1.5); if (b.yard) b.yard.raised = d.raised; if (b.broken && Math.abs(d.hurt - harm * 0.8) > 0.02) b.mesh.userData.set(harm * 0.8, -1);
       if (e.done) { let f = fx.fires.get(e.id); if (!f && (b.entry.fumes.length || harm > 0.4)) fx.fires.set(e.id, f = { x: e.x, y: b.y, z: e.y, smoke: b.entry.fumes, coal: b.q.a > 4, fire: [], size: e.size, tall: b.entry.tall, body: b.entry.solid, burn: 0 }); if (f) { f.burn = harm > 0.4 ? harm : 0; const a = b.t?.air; if (a) { f.x = a.x; f.z = a.y; f.y = b.mesh.position.y + a.h; } else if (!b.t?.hole) { f.x = e.x; f.z = e.y; f.y = b.y; } if (b.t?.hole) fx.fires.delete(e.id); } }
@@ -97,11 +120,11 @@ export function createTown({ scene, S, C, Q, land, blocks, fx, built, me, along 
     const b = built.get(e.id); if (!b) return; along?.(e.id, e, null, 0, 0); built.delete(e.id); const a = b.t?.air; if (a && a.h > 0.3 && b.mesh) { fx.fires.delete(e.id); wrecks.add(b.t); b.t.roam = false; b.t.x = a.x; b.t.y = a.y; b.e = { ...b.e, x: a.x, y: a.y, tx: Math.round(a.x - b.e.size / 2), ty: Math.round(a.y - b.e.size / 2) }; b.y = Math.max(0, land.heightAt(a.x, a.y)); fx.blast(a.x, a.y, 1.2); powers.crash(b.t, () => { wrecks.delete(b.t); collapse(e, b); }); return; } collapse(e, b); }
   function collapse(e, b) {
     fx.fires.delete(e.id); if (b.frame) scene.remove(b.frame); const { type } = b.e, size = b.e.size, wall = BUILDINGS[type].wall; if (!b.mesh || type === 'field' || !b.e.done) { strip(b); fx.dust(b.e.x, b.e.y, size); return; }
-    const f = { b, at: now, set: null, tx: b.e.tx, ty: b.e.ty, size, wall, wet: footing(type) !== null }; falls.push(f); if (e.blast) f.quiet = true; /* the wave of a missile has dust enough */ else fx.crash(b.e.x, b.e.y, wall ? 0.8 : size, Math.min(b.tall, 4));
+    const f = { b, at: now, set: null, tx: b.e.tx, ty: b.e.ty, size, wall, wet: footing(type) !== null }; falls.push(f); if (e.blast) f.quiet = true; /* the wave of a missile has dust enough */ else fx.crash(b.e.x, b.e.y, wall ? 0.8 : size, Math.min(b.tall, 4), b.q.a > 4);
     const parts = b.rigged, rubble = (!parts && b.rubble) || order({ ...b.q, broken: true, seed: seed(b.e) }, true), whole = parts ? order(b.q, true) : b.entry; Promise.all([whenReady(rubble), whenReady(whole)]).then(() => { if (!falls.includes(f)) return; if (parts) { b.entry = whole; b.broken = false; b.rigged = ''; if (whole.wrong) rubble.wrong = true; } if (rubble.wrong) { f.at = -1e9; return; } if (!b.broken) { strip(b); dress(b, blocks.ruined(b.entry, rubble, b.q, 0.2, -1)); } f.at = Math.max(f.at, now - 0.2); f.set = b.mesh.userData.set; });
   }
   function wreck() {
-    for (let i = falls.length - 1; i >= 0; i--) { const f = falls[i], t = now - f.at; if (t < 0 || t > 1e6) { strip(f.b); falls.splice(i, 1); continue; } if (!f.set) continue; const low = f.last ?? 0; f.set(1, Math.min(t, FALL)); if (t > 0.55 && low <= 0.55 && !f.quiet) fx.crash(f.b.e.x, f.b.e.y, f.wall ? 0.5 : f.size, 0.8); f.last = t; if (t >= FALL) { falls.splice(i, 1); ruins.push(f); } }
+    for (let i = falls.length - 1; i >= 0; i--) { const f = falls[i], t = now - f.at; if (t < 0 || t > 1e6) { strip(f.b); falls.splice(i, 1); continue; } if (!f.set) continue; const low = f.last ?? 0; f.set(1, Math.min(t, FALL)); if (t > 0.55 && low <= 0.55 && !f.quiet) fx.crash(f.b.e.x, f.b.e.y, f.wall ? 0.5 : f.size, 0.8, false, true); f.last = t; if (t >= FALL) { falls.splice(i, 1); ruins.push(f); } }
     for (let i = ruins.length - 1; i >= 0; i--) { const r = ruins[i], t = now - r.at; if (t > REST || t < 0 || (S.tick % 10 === 0 && covered(r))) { strip(r.b); ruins.splice(i, 1); continue; } r.b.mesh.position.y = r.b.y - 1.2 * ramp(t, REST - 9, REST); }
   }
   const covered = (r) => { for (let y = r.ty; y < r.ty + r.size; y++) for (let x = r.tx; x < r.tx + r.size; x++) if (S.at[y * N + x]) return true; return false; };
@@ -120,5 +143,7 @@ export function createTown({ scene, S, C, Q, land, blocks, fx, built, me, along 
   /** Any building, just to look at: the halls in the map editor. */
   function sample(type, who, color, a = 1) { const g = new THREE.Group(), q = plan(type, who, a, color), e = order(q); g.userData.drop = () => { g.userData.gone = true; for (const c of [...g.children]) blocks.drop(c); g.parent?.remove(g); }; whenReady(e).then(() => { if (!e.wrong && !g.userData.gone) g.add(blocks.stand(e, q)); }); return g; }
 
-  return { show, move, knock, topple, wreck, drop, ghost, links, joins, facing, sample, tick(t) { now = t; room = 2; }, dispose() { for (const b of built.values()) strip(b); for (const t of wrecks) if (t.mesh) blocks.drop(t.mesh); powers.stop(); for (const f of [...falls, ...ruins]) strip(f.b); falls.length = ruins.length = 0; } };
+  /** How high the picture of a building still to be built has to lie to be seen whole on ground that is not even yet. */
+  const atop = (type, x, y) => footing(type) ?? (BUILDINGS[type].wall ? onWall(x, y) : Math.max(0.1, land.lies(x, y, BUILDINGS[type].size).top)) + 0.04;
+  return { floor: atop, resettle, show, move, knock, topple, wreck, drop, ghost, links, joins, facing, sample, tick(t) { now = t; room = 2; }, dispose() { for (const b of built.values()) strip(b); for (const t of wrecks) if (t.mesh) blocks.drop(t.mesh); powers.stop(); for (const f of [...falls, ...ruins]) strip(f.b); falls.length = ruins.length = 0; } };
 }

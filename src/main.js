@@ -23,7 +23,7 @@ let stage, menus, pictures, sound = createSound({ small: DEVICE.touch }), now = 
 async function boot() {
   const Q = quality(); fineness(Q.level); menus = createMenus({ root: ui, pictures: null, sound: null, look: { low: 'light', mid: 'fine', high: 'richest' }[Q.level] }); const load = menus.loading(); stage = await createStage(canvas, Q); load.set(0.15, 'Unrolling the maps');
   await Promise.all([loadTextures(Q.level), document.fonts?.ready]); load.set(0.5, 'Sweeping the street'); pictures = createPortraits(stage); menus = createMenus({ root: ui, pictures, sound, level: Q.level, look: { low: 'light', mid: 'fine', high: 'richest' }[Q.level] });
-  if (query.has('solo')) { load.done(); quick(); } else { await scenery(); load.set(0.95, 'Lighting the lanterns'); await new Promise((r) => setTimeout(r, 60)); load.done(); front(); if (query.has('party')) friends(); else if (query.has('editor')) editor(); } stage.renderer.setAnimationLoop(tick);
+  if (query.has('solo')) { load.done(); quick(); } else { await scenery(); load.set(0.95, 'Lighting the lanterns'); await new Promise((r) => setTimeout(r, 60)); load.done(); front(); if (query.has('party')) friends(query.get('party')); else if (query.has('editor')) editor(); } stage.renderer.setAnimationLoop(tick);
 }
 function tick() { const t = performance.now(), dt = Math.min(0.25, (t - last) / 1000); stage.pace(t - last); last = t; try { (now || back)?.frame(dt); } catch (e) { stage.renderer.setAnimationLoop(null); fail(e); } frames++; }
 
@@ -50,7 +50,7 @@ export async function open({ setup, link, seat, again, againText, leave, talk = 
 }
 const play = () => open({ setup: setupOf(room), link: localLink(), seat: room.seats.findIndex((s) => s.me), again: () => { room.seed = room.land ? room.seed : newSeed(); play(); }, leave: front });
 const rest = () => { sound.scene('title'); now?.stop(); now = null; scenery(); }; let party = null;
-async function friends() { party = await joinParty({ root: ui, menus, open, rest, front, sound }); Object.assign(window, { party }); }
+async function friends(code = '') { party = await joinParty({ root: ui, menus, open, rest, front, sound, code: typeof code === 'string' ? code : '' }); Object.assign(window, { party }); }
 async function editor() {
   sound.scene(0, me.realm); menus.hide(); const load = menus.loading(); load.set(0.1, 'Unrolling the map'); await new Promise((r) => setTimeout(r, 30));
   back?.stop(); back = null; now?.stop(); now = createEditor({ stage, root: ui, menus, pictures, sound, show: query.get('editor') || '', acts: { leave: front, play(land) { room = { ...fresh(), land }; const n = land.starts.length; while (room.seats.length < n) room.seats.push(newBot(room.seats.length - 1, room.seats.length)); room.seats[0].name = me.name; const go = () => open({ setup: setupOf(room), link: localLink(), seat: 0, again: go, leave: editor }); go(); } } }); last = performance.now(); Object.assign(window, { editor: now }); load.done();

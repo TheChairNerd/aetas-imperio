@@ -10,7 +10,8 @@
     "build:play": "vite build --mode play",
     "play": "node offline/serve.mjs",
     "test": "vitest run",
-    "lan": "node server/lan.js"
+    "lan": "node server/lan.js",
+    "meet": "node server/meet-here.js"
   },
   "dependencies": {
     "@fontsource/alegreya": "^5.3.1",

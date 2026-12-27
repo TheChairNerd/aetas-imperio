@@ -25,9 +25,20 @@ export function relief(S) {
     for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { const a = avg(wet, x, y), low = 1 - (1 - a) ** 2.1 + avg(ford, x, y), h = Math.min(1, Math.max(0, (avg(soft, x, y) - 0.8) / 7)), hill = a ? 0 : h * h * (3 - 2 * h), crag = rock(x, y) + rock(x - 1, y) + rock(x, y - 1) + rock(x - 1, y - 1); out[y * W + x] = 0.16 + Math.max(0, S.height[y * W + x]) * 0.62 * hill - low * 1.05 + crag * (S.lift ? 0.12 : 0.32); const m = avg(bog, x, y); if (m) out[y * W + x] = out[y * W + x] * (1 - m) + m * (WATER + 0.02 + (Math.sin(x * 1.1 + y * 0.5) + Math.sin(y * 1.3 - x * 0.7) + Math.sin((x + y) * 0.53)) * 0.085); }
   } shape();
   const at = (x, y) => { x = Math.min(N - 0.001, Math.max(0, x)); y = Math.min(N - 0.001, Math.max(0, y)); const i = x | 0, j = y | 0, u = x - i, v = y - j, k = j * W + i; return (out[k] * (1 - u) + out[k + 1] * u) * (1 - v) + (out[k + W] * (1 - u) + out[k + W + 1] * u) * v; };
-  /** Flattens the ground under a building and lets it run out softly around it; returns the new height. */
-  const level = (x, y, w, run = 2.2) => { let s = 0, k = 0; for (let j = Math.max(0, y); j <= Math.min(N, y + w); j++) for (let i = Math.max(0, x); i <= Math.min(N, x + w); i++) { s += out[j * W + i]; k++; } const h = Math.max(0.1, s / k); for (let j = Math.max(0, Math.floor(y - run)); j <= Math.min(N, Math.ceil(y + w + run)); j++) for (let i = Math.max(0, Math.floor(x - run)); i <= Math.min(N, Math.ceil(x + w + run)); i++) { const d = Math.max(x - i, i - x - w, y - j, j - y - w, 0) / run, q = (1 - d) * (1 - d) * (1 + 2 * d); if (d < 1 && (d <= 0 || out[j * W + i] > -0.1)) out[j * W + i] += (h - out[j * W + i]) * q; } return h; };
-  return { at, level, shape };
+  // Nowhere under a building does the ground stand higher than its floor, whoever evens it out next door. Two on a slope: the corner they share goes to the lower one.
+  const cap = new Float32Array(W * W).fill(1e9), plots = new Map(), corners = (x, y, w, f) => { for (let j = Math.max(0, y); j <= Math.min(N, y + w); j++) for (let i = Math.max(0, x); i <= Math.min(N, x + w); i++) f(j * W + i, i, j); };
+  /** How high the ground is where a building is to stand: { mid, top, low }. */
+  const lies = (x, y, w) => { let s = 0, k = 0, top = -9, low = 9; corners(x, y, w, (q) => { s += out[q]; k++; top = Math.max(top, out[q]); low = Math.min(low, out[q]); }); return { mid: s / k, top, low }; };
+  /** Flattens the ground under a building and lets it run out softly around it; returns the height of its floor. floor: it stands on stilts at this height, so the ground is only cut away. */
+  const level = (x, y, w, floor = null, run = 2.2) => {
+    // Whatever stood here before is gone.
+    let gone = false; for (const [k, p] of plots) if (p.x < x + w && x < p.x + p.w && p.y < y + w && y < p.y + p.w) { plots.delete(k); gone = true; } if (gone) { cap.fill(1e9); for (const p of plots.values()) corners(p.x, p.y, p.w, (k) => { cap[k] = Math.min(cap[k], p.h); }); }
+    const h = floor ?? Math.max(0.1, lies(x, y, w).mid), taken = (k) => cap[k] < 1e8; plots.set(y * N + x, { x, y, w, h });
+    if (floor === null) for (let j = Math.max(0, Math.floor(y - run)); j <= Math.min(N, Math.ceil(y + w + run)); j++) for (let i = Math.max(0, Math.floor(x - run)); i <= Math.min(N, Math.ceil(x + w + run)); i++) { const k = j * W + i, d = Math.max(x - i, i - x - w, y - j, j - y - w, 0) / run, q = (1 - d) * (1 - d) * (1 + 2 * d); if (d <= 0 ? !taken(k) : d < 1 && out[k] > -0.1 && !taken(k)) out[k] += (h - out[k]) * q; }
+    corners(x, y, w, (k) => { cap[k] = Math.min(cap[k], h); out[k] = Math.min(out[k], cap[k]); }); return h;
+  };
+  const free = () => { plots.clear(); cap.fill(1e9); };
+  return { at, level, lies, free, shape };
 }
 
 /** pits: whether the ground can be cut open, for buildings that go under it. */
@@ -72,7 +83,7 @@ export function createLand(scene, S, C, Q, edit = false, pits = !!S.pits) {
   const water3 = new THREE.Mesh(wg, wm); water3.receiveShadow = true; water3.renderOrder = 1; group.add(water3);
 
   const nature = edit ? createGarden(group, S, C, H, Q) : createNature(group, S, C, H, Q), grass = createGrass(group, C, { ground, wild, high, tall: (AIR[S.air] || AIR['']).tall ?? 1, turf: (AIR[S.air] || AIR['']).turf || [1, 1, 1], dry: (AIR[S.air] || AIR['']).dry || 0 }, Q);
-  const nor = geo.attributes.normal, across = V + 1, lead = (x0, y0, x1, y1, kind) => { for (let j = Math.max(0, y0); j < Math.min(N, y1); j++) for (let i = Math.max(0, x0); i < Math.min(N, x1); i++) { const k = (j * N + i) * 4 + 3; soft[k] = Math.max(soft[k], kind); } };
+  let again = null; const nor = geo.attributes.normal, across = V + 1, lead = (x0, y0, x1, y1, kind) => { for (let j = Math.max(0, y0); j < Math.min(N, y1); j++) for (let i = Math.max(0, x0); i < Math.min(N, x1); i++) { const k = (j * N + i) * 4 + 3; soft[k] = Math.max(soft[k], kind); } };
   function lay(x0, y0, x1, y1) { for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) half[j * W + i] = THREE.DataUtils.toHalfFloat(H.at(i, j)); high.needsUpdate = true; for (let b = (y0 + RIM) * D; b <= (y1 + RIM) * D; b++) for (let a = (x0 + RIM) * D; a <= (x1 + RIM) * D; a++) { const i = b * across + a, u = pos.getX(i), v = pos.getZ(i), e = 0.5, dx = (H.at(u + e, v) - H.at(u - e, v)) / (2 * e), dz = (H.at(u, v + e) - H.at(u, v - e)) / (2 * e), l = Math.hypot(dx, 1, dz); pos.setY(i, H.at(u, v)); nor.setXYZ(i, -dx / l, 1 / l, -dz / l); } pos.needsUpdate = nor.needsUpdate = true; }
   return {
     group, heightAt: H.at, nature, grass, dispose() { for (const t of [ground, wild, high, holes]) t?.dispose(); },
@@ -83,10 +94,11 @@ export function createLand(scene, S, C, Q, edit = false, pits = !!S.pits) {
       const long = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), kind = age > 4 ? (age - 4) * 63 : 0, spots = new Set(); if (long < 2) return; for (let i = 0; i <= long * 2; i++) { const u = i / (long * 2), x = x0 + (x1 - x0) * u - 0.5, y = y0 + (y1 - y0) * u - 0.5; for (const [a, b] of kind ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]]) { const X = Math.round(x + a - (kind ? 0.5 : 0)), Y = Math.round(y + b - (kind ? 0.5 : 0)); if (X < 0 || Y < 0 || X >= N || Y >= N) return; const k = Y * N + X, t = S.terrain[k]; if (t === T.RIVER || t === T.LAKE || t === T.ROCK || t === T.FORD || t === T.MARSH || (S.nodeK[k] > 0 && S.nodeK[k] < 5)) return; spots.add(k); } }
       for (const k of spots) { const i = k * 4; if (kind) { lead(k % N - 1, (k / N | 0) - 1, k % N + 2, (k / N | 0) + 2, kind); nature.clear(k % N, k / N | 0, 1); } mark[i + 3] = Math.max(mark[i + 3], kind ? 166 : 128); } ground.needsUpdate = wild.needsUpdate = true;
     },
-    /** Evens out the ground for a building; what stands there already is not moved. */
-    level(x, y, w) { const h = H.level(x, y, w); lay(Math.max(0, x - 4), Math.max(0, y - 4), Math.min(N, x + w + 4), Math.min(N, y + w + 4)); return h; },
+    /** Evens out the ground for a building; what stands there already keeps its floor. After redo() every building has to ask again. */
+    level(x, y, w, floor = null) { const h = H.level(x, y, w, floor); lay(Math.max(0, x - 4), Math.max(0, y - 4), Math.min(N, x + w + 4), Math.min(N, y + w + 4)); return h; },
+    lies: H.lies, whenShaped(f) { again = f; },
     /** The land between these tiles was painted over: everything that shows it follows. */
-    redo(x0, y0, x1, y1) { H.shape(); for (let y = Math.max(0, y0 - 1); y <= Math.min(N - 1, y1 + 1); y++) for (let x = Math.max(0, x0 - 1); x <= Math.min(N - 1, x1 + 1); x++) stain(y * N + x); ground.needsUpdate = wild.needsUpdate = true; lay(Math.max(0, x0 - 10), Math.max(0, y0 - 10), Math.min(N, x1 + 11), Math.min(N, y1 + 11)); nature.redo?.(x0 - 10, y0 - 10, x1 + 10, y1 + 10); },
+    redo(x0, y0, x1, y1) { H.free(); H.shape(); again?.(); for (let y = Math.max(0, y0 - 1); y <= Math.min(N - 1, y1 + 1); y++) for (let x = Math.max(0, x0 - 1); x <= Math.min(N - 1, x1 + 1); x++) stain(y * N + x); ground.needsUpdate = wild.needsUpdate = true; lay(Math.max(0, x0 - 10), Math.max(0, y0 - 10), Math.min(N, x1 + 11), Math.min(N, y1 + 11)); nature.redo?.(x0 - 10, y0 - 10, x1 + 10, y1 + 10); },
     /** Trodden earth under and around a building, and the shade it stands in; from the steam age on it is paved. */
     tread(x, y, w, amount = 1, age = 1) { const kind = age > 4 && amount > 0.9 ? (age - 4) * 63 : 0; nature.clear(kind ? x - 1 : x, kind ? y - 1 : y, kind ? w + 2 : w); if (kind) lead(x - 3, y - 3, x + w + 3, y + w + 3, kind); for (let j = Math.floor(y - 2); j <= y + w + 1; j++) for (let i = Math.floor(x - 2); i <= x + w + 1; i++) { if (i < 0 || j < 0 || i >= N || j >= N) continue; const inside = i >= x && j >= y && i < x + w && j < y + w, near = i >= x - 1 && j >= y - 1 && i < x + w + 1 && j < y + w + 1, k = (j * N + i) * 4; if (near) mark[k + 3] = Math.max(mark[k + 3], (inside ? 235 : kind ? 205 : 120) * amount); soft[k + 1] = Math.min(255, Math.max(soft[k + 1], (inside ? 225 : near ? 95 : 0) * amount)); } ground.needsUpdate = wild.needsUpdate = true; },
   };

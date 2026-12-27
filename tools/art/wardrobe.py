@@ -101,6 +101,42 @@ def clean(keep):
     for o in list(bpy.data.objects):
         if o not in keep: bpy.data.objects.remove(o)
 
+def bag(at, n, size, mat, flap, stud=None, cover=0.50):
+    """A pouch: at its middle, facing n, (wide, high, deep), with a flap over its upper half."""
+    R = frame(n); L = [box(size, mat, at, R, 0.22, 4), box((size[0] * 1.05, size[1] * (cover + 0.12), size[2] * 0.50), flap, np.array(at) + R @ [0, size[1] * (0.465 - cover / 2), size[2] * 0.34], R, 0.35, 3)]
+    if stud: L.append(ball((0.009, 0.009, 0.006), stud, np.array(at) + R @ [0, size[1] * (0.45 - cover), size[2] * 0.62], R, 12))
+    return L
+def pocket(T, x, z, w, h, mat, stud=None, y=-0.5, d=(0, 1, 0)):
+    """A pocket sewn on, with its flap and button."""
+    L = [patch(T, (x, y, z), d, w, h, mat, lift=0.001, bulge=0.009, thick=0.003), patch(T, (x, y, z + h * 0.36), d, w * 1.06, h * 0.36, mat, lift=0.006, bulge=0.005, thick=0.004)]
+    if stud: p, n = onto(T, (x, y, z + h * 0.24), d); L.append(ball((0.0075, 0.0075, 0.005), stud, p + n * 0.017, frame(n), 12))
+    return L
+def puttees(man, mat, low=0.095, high=0.415):
+    """Long strips of cloth wound round the shins."""
+    o = man.cut(lambda C: (C[:, 2] > low) & (C[:, 2] < high) & (man.arm(C) < 0.5), 'puttees'); solid(o, ('SUBSURF', dict(levels=2))); V = blur(o.data, co(o.data), 0.5, 20); put(o.data, V); s = np.where(V[:, 0] > 0, 1, -1); c = np.array([[V[(s == k)][:, 0].mean(), V[(s == k)][:, 1].mean()] for k in (-1, 1)]); m = c[(s > 0).astype(int)]; a = np.arctan2(V[:, 1] - m[:, 1], (V[:, 0] - m[:, 0]) * s) / (2 * np.pi); f = ((V[:, 2] - low) / 0.042 + a) % 1.0; put(o.data, V + normals(o.data) * (0.012 + 0.0065 * f)[:, None]); thicken(o, 0.004, 0); o.data.materials.append(mat); return o
+def gloves(man, mat, off=0.0045, high=0.955):
+    o = man.cut(lambda C: (man.arm(C) > 0.5) & (C[:, 2] < high), 'gloves', man.fine); put(o.data, blur(o.data, co(o.data), 0.5, 3)); put(o.data, co(o.data) + normals(o.data) * off); o.data.materials.clear(); o.data.materials.append(mat); return o
+def braces(T, z, front, back, w, mat, lift=0.006, y0=-0.13, y1=0.11, thick=0.007):
+    """Two straps from the belt in front over the shoulders to the belt behind; front, back: how far they are from the middle there."""
+    L = []
+    for s in (-1, 1): k = (front - back) / (y1 - y0); L.append(girdle(T, (s * (front + k * (y0 + 0.01)), -0.01, z), (1, s * k, 0), w, thick, mat, lift, 150, (math.pi * 1.0, math.pi * 2.0))[0])
+    return L
+def wrap(T, rings, mat, lift=0.003, seed=1):
+    """A scarf: rolls round the neck with folds that wander. rings: (height, tilt, thickness)."""
+    L, g = [], np.random.default_rng(seed)
+    for k, (z, t, r_) in enumerate(rings): o_, P, N, th = girdle(T, (0, -0.050, z), (0.05 * (-1) ** k, -t, 1), 0.02, 0.01, mat, lift=lift, turns=140); bpy.data.objects.remove(o_); f = sum(g.uniform(0.3, 1) * np.sin(th * m + g.uniform(0, 6)) for m in (3, 5, 8, 13, 21)) / 3; P = P + np.array([0, 0, 1.0]) * (0.004 * np.sin(th * 4 + k * 2))[:, None]; L.append(pipe(P + unit(N) * r_ * 0.45, r_ * (1 + 0.17 * f), mat, 14, closed=True, flat=0.8))
+    return L
+def laces(bootl, mat, z=(0.075, 0.155), n=5):
+    """Bootlaces, crossing the instep."""
+    T = tree(bootl[0]); V = co(bootl[0].data); L = []
+    for s in (-1, 1):
+        for i, h in enumerate(np.linspace(*z, n)):
+            q = V[(V[:, 0] * s > 0) & (np.abs(V[:, 2] - h) < 0.008)]; m = q[q[:, 1].argmin()]
+            for a in (-1, 1): L.append(ribbon(T, [(m[0] - 0.017, -0.5, h - a * 0.006), (m[0] + 0.017, -0.5, h + a * 0.006)], (0, 1, 0), 0.0045, 0.0035, mat, n=8, ease=1))
+    return L
+def smoothed(prof, n=60): return [tuple(p[:2]) for p in curve([(a, b, 0) for a, b in prof], n)]
+def tilted(c, deg): t = math.radians(deg); return np.array(c, float), np.array([[1, 0, 0], [0, math.cos(t), -math.sin(t)], [0, math.sin(t), math.cos(t)]])
+
 # ── the long rifle ─────────────────────────────────────────────────────────────────────────
 def loft(St, mat, seg=20, name='loft', power=2.6):
     """A stock: stations (x, middle height, half height, half width) along x."""
@@ -151,10 +187,129 @@ def h_rifles():
     green = stuff('plume', '#2f5a2c', mottle=0.3, wear=0.6, dirt=0.7, bump=0.5, scale=60.0, light='#7fa35c'); b0 = f(0, 0.106, -0.004); K = np.array([b0 + [0, 0.0035 * k + 0.0006 * k * k, 0.0155 * k] for k in np.linspace(0, 6.2, 60)]); full = np.sin(np.linspace(0.35, math.pi * 0.93, 60)) ** 0.6; L += [tuft([p for p in K[a:a + 10] for _ in range(11)], [(math.cos(t) * 0.55, math.sin(t) * 0.55, 1.15) for p in K[a:a + 10] for t in np.arange(11) * 0.5712 + rng.uniform(0, 6)], 0.034 * full[a:a + 10].mean(), 0.0021, green, 4, 5, curl=0.2, drop=0.15, spread=0.14) for a in range(0, 60, 10)]; L.append(pipe(K, 0.010 * full, green, 8))
     clean(L); return L
 
+def h_scoped():
+    """A bolt rifle of the Industrial Age in a full walnut stock, a short telescope over the bolt; 1.18 m long."""
+    w, st, dk, lt = wood('walnut', '#74451f'), metal('blued', '#3c4048', wear=0.75), metal('black', '#2a2c30', wear=0.7), leather('sling', '#8a6a42'); L = []
+    L += [loft([(-0.480, -0.060, 0.060, 0.021), (-0.465, -0.060, 0.063, 0.023), (-0.38, -0.050, 0.053, 0.023), (-0.29, -0.034, 0.038, 0.021), (-0.235, -0.024, 0.027, 0.019), (-0.19, -0.016, 0.028, 0.021), (-0.12, -0.010, 0.030, 0.024), (0.02, -0.008, 0.027, 0.024), (0.20, -0.005, 0.023, 0.021), (0.42, -0.003, 0.019, 0.018), (0.50, -0.002, 0.016, 0.016)], w), loft([(-0.492, -0.060, 0.061, 0.022), (-0.480, -0.060, 0.062, 0.0235), (-0.474, -0.060, 0.061, 0.023)], dk)]
+    L += [pipe(np.linspace((-0.02, 0, 0.018), (0.68, 0, 0.018), 20), np.linspace(0.0135, 0.0088, 20), st, 8), rod((-0.17, 0, 0.018), (0.0, 0, 0.018), 0.0165, st, 14), rod((-0.215, 0, 0.018), (-0.165, 0, 0.018), 0.0115, dk, 12), pipe(curve([(-0.150, -0.012, 0.018), (-0.152, -0.040, 0.010), (-0.156, -0.056, -0.012)], 8), 0.0052, st, 8), ball(0.0105, st, (-0.157, -0.059, -0.020)), box((0.085, 0.024, 0.030), dk, (-0.075, 0, -0.046), bev=0.2), box((0.010, 0.004, 0.018), st, (0.665, 0, 0.036))]
+    for x, q in ((0.24, 0.0235), (0.47, 0.0195)): L.append(solid(pipe(np.linspace((x - 0.010, 0, 0.006), (x + 0.010, 0, 0.006), 3), q, dk, 18)))
+    L += [rod((-0.235, 0, 0.066), (0.02, 0, 0.066), 0.0125, dk, 16), rod((0.015, 0, 0.066), (0.065, 0, 0.066), 0.0185, dk, 18), rod((-0.275, 0, 0.066), (-0.230, 0, 0.066), 0.0165, dk, 18), rod((-0.279, 0, 0.066), (-0.274, 0, 0.066), 0.0125, stuff('lens', '#0e1420', bump=0, wear=0), 14), rod((0.064, 0, 0.066), (0.068, 0, 0.066), 0.0145, stuff('lens', '#0e1420', bump=0, wear=0), 14), rod((-0.10, 0, 0.066), (-0.10, 0, 0.092), 0.009, dk, 10), box((0.022, 0.018, 0.045), st, (-0.17, 0, 0.044)), box((0.022, 0.018, 0.045), st, (-0.02, 0, 0.044))]
+    L += [pipe(curve([(-0.195, 0, -0.044), (-0.175, 0, -0.066), (-0.140, 0, -0.070), (-0.115, 0, -0.056)], 14), 0.0046, st, 8), pipe(curve([(-0.152, 0, -0.040), (-0.147, 0, -0.050), (-0.154, 0, -0.060)], 8), 0.0032, st, 6)]; s = curve([(-0.39, 0, -0.100), (-0.28, 0.004, -0.118), (-0.05, 0.006, -0.125), (0.14, 0.003, -0.075), (0.25, 0, -0.026)], 36); L.append(strap(s, np.tile([0, 0, -1.0], (36, 1)), 0.022, 0.004, lt)); return L
+def h_marksman():
+    """The Marksman of the Industrial Age: a wool tunic in the player's colour with four pockets, breeches in puttees, webbing with pouches, a steel helmet with a wide brim, a scarf and a haversack."""
+    man = Man(BUNDLE); team, dr, pt, web, scarf = cloth('team-wool', TEAM), cloth('breeches', '#7a704c', light='#a89c72', mud=0.45), cloth('puttee', '#8d8158', light='#b8ab7d', mud=0.6), cloth('webbing', '#a08e5e', light='#cbbb8a', scale=18.0), cloth('scarf', '#9b8a6a', scale=9.0); boot, belt, helm, brass, steel, band = leather('boot', '#4a2f1b', light='#8d6a45', mud=0.5), leather('belt', '#5b3a20', light='#94704a'), stuff('helmet', '#5c5f42', metal=0.15, mottle=0.16, wear=0.55, light='#9a9a7c', dirt=0.5, bump=0.12, scale=26.0), metal('brass', '#a88640'), metal('steel', '#80858a'), cloth('team-band', TEAM)
+    tr = trousers(man, dr, low=0.30, wide=0.022, roomy=0.17); co_ = coat(man, team, [tr], hem=0.735, flare=0.13, wide=0.010); B = boots(man, boot, leather('sole', '#17100a'), high=0.15); L = [tr, co_, puttees(man, pt), *B, *laces(B, belt, (0.070, 0.125), 4), *bare(man, beard=0.55), *hair(man, '#4a3320', low=lambda x, y: 1.565 if y > -0.03 else 1.60, moustache=False, whiskers=False)]; T = torso(man, co_); TA = tree(co_)
+    L += collar(man, team, h=0.040, lift=0.008); L.append(cuffs(man, team, off=0.013))
+    L.append(ribbon(T, [(0.008, -0.5, 1.40), (0.008, -0.5, 0.755)], (0, 1, 0), 0.030, 0.004, team, n=60))
+    for z in (1.345, 1.262, 1.180, 1.098, 0.965, 0.885): p, n = onto(T, (0.008, -0.5, z), (0, 1, 0)); L.append(ball((0.0095, 0.0095, 0.006), brass, p + n * 0.007, frame(n), 14))
+    for s in (-1, 1):
+        L += pocket(T, s * 0.078, 1.262, 0.088, 0.105, team, brass); L += pocket(T, s * 0.092, 0.895, 0.105, 0.120, team, brass); L.append(ribbon(T, [(s * 0.070, -0.03, 1.8), (s * 0.165, -0.02, 1.8)], (0, 0, -1), 0.040, 0.005, team, n=20))
+        L.append(ribbon(T, [(s * 0.115, 0.5, 1.36), (s * 0.060, 0.5, 1.10), (s * 0.050, 0.5, 0.77)], (0, -1, 0), 0.006, 0.004, team, n=50))
+    L += braces(T, 1.045, 0.070, 0.030, 0.036, web, lift=0.011); b, P, N, _ = girdle(T, (0, -0.015, 1.040), (0, 0.06, 1), 0.050, 0.008, web, lift=0.006); L += [b, buckle(P, N, (0, -0.2, 1.040), brass)]
+    for s in (-1, 1):
+        for a in (0.42, 0.83):      # ammunition pouches side by side on the belt
+            i = int(np.argmin(np.abs(np.arctan2(P[:, 0], -P[:, 1] - 0.015) - s * a))); L += bag(P[i] + unit(N[i]) * 0.020 + [0, 0, 0.004], N[i] * [1, 1, 0], (0.062, 0.078, 0.036), web, web, brass)
+    L += bag((-0.115, 0.135, 0.965), (-0.55, 1, 0), (0.105, 0.120, 0.050), belt, belt, brass); L += bag((0.0, 0.165, 1.215), (0, 1, 0.03), (0.235, 0.215, 0.085), web, web, brass, cover=0.62)
+    y = 0.170; roll = pipe(np.linspace((-0.150, y, 1.362), (0.150, y, 1.362), 30), 0.044 * (1 + 0.03 * np.sin(np.arange(30) * 1.5)), scarf, 24); L.append(roll)
+    for s in (-1, 1): a = np.linspace(0, 2 * np.pi, 32, endpoint=False); Q = np.column_stack([np.full(32, s * 0.085), y + np.cos(a) * 0.047, 1.362 + np.sin(a) * 0.047]); L.append(strap(Q, Q - [s * 0.085, y, 1.362], 0.020, 0.005, belt, closed=True))
+    R = frame((0.8, 0.75, 0)); L += [lathe([(0, -0.060), (0.036, -0.058), (0.044, -0.045), (0.045, 0.040), (0.036, 0.056), (0.016, 0.062), (0.014, 0.078), (0, 0.080)], cloth('felt', '#6d6a48'), 24, (0.175, 0.100, 0.945), squash=(1.0, 0.72))]
+    n0 = tree(man.cut(lambda C: (C[:, 2] > 1.30) & (C[:, 2] < 1.52) & (np.abs(C[:, 0]) < 0.17), 'n0'), co_)      # a scarf tucked into the collar
+    L += wrap(n0, ((1.462, 0.30, 0.018), (1.446, 0.46, 0.019), (1.436, 0.62, 0.014)), scarf)
+    c, M = tilted((0, -0.040, 1.612), 1); sq = (0.95, 1.12); L += [lathe(smoothed([(0.0, 0.116), (0.030, 0.113), (0.060, 0.101), (0.082, 0.078), (0.095, 0.046), (0.1005, 0.016), (0.106, 0.003), (0.128, -0.004), (0.150, -0.014), (0.1525, -0.0175), (0.149, -0.019), (0.126, -0.010), (0.100, -0.004), (0.094, 0.012), (0.088, 0.045), (0.060, 0.092), (0.0, 0.106)], 90), helm, 72, c, M, squash=sq)]
+    chin = tree(man.fine); a = np.linspace(0, 2 * np.pi, 72, endpoint=False); Q = np.column_stack([np.cos(a) * 0.1015 * sq[0], np.sin(a) * 0.1015 * sq[1], np.full(72, 0.024)]) @ M.T + c; L.append(strap(Q, (Q - c) * [1, 1, 0.15], 0.030, 0.005, band, closed=True))
+    for s in (-1, 1): L.append(ribbon(chin, [(s * 0.6, -0.070, 1.600), (s * 0.6, -0.082, 1.545), (s * 0.6, -0.100, 1.490)], (-s, 0, 0), 0.013, 0.004, belt, n=30))
+    clean(L); return L
+def h_sniperrifle():
+    """A long modern rifle in a folding frame, with a silencer, legs in front and a big telescope; 1.28 m long."""
+    dk, tan, st, lens = metal('black', '#2b2d31', wear=0.65), stuff('polymer', '#8b7d5c', mottle=0.10, wear=0.5, light='#c2b48e', dirt=0.5, bump=0.12, scale=30.0), metal('gunsteel', '#4c5056'), stuff('lens', '#122036', bump=0, wear=0); L = []
+    L += [loft([(-0.20, -0.004, 0.030, 0.019), (-0.17, -0.004, 0.034, 0.022), (0.02, -0.004, 0.034, 0.023), (0.10, 0.0, 0.028, 0.022), (0.34, 0.003, 0.023, 0.020), (0.36, 0.003, 0.021, 0.018)], tan, power=5), box((0.260, 0.036, 0.040), dk, (-0.075, 0, 0.030), bev=0.2), pipe(np.linspace((0.04, 0, 0.022), (0.56, 0, 0.022), 14), np.linspace(0.0145, 0.0105, 14), st, 8), rod((0.545, 0, 0.022), (0.770, 0, 0.022), 0.0205, dk, 18), rod((0.765, 0, 0.022), (0.772, 0, 0.022), 0.009, lens, 10)]
+    for x in np.linspace(0.13, 0.32, 6): L.append(box((0.018, 0.046, 0.007), dk, (x, 0, 0.012), bev=0.2))
+    L += [box((0.250, 0.020, 0.026), tan, (-0.325, 0, 0.012), bev=0.25), box((0.200, 0.016, 0.018), dk, (-0.330, 0, -0.050), bev=0.25), box((0.026, 0.030, 0.128), dk, (-0.452, 0, -0.028), bev=0.3), box((0.110, 0.030, 0.026), tan, (-0.335, 0, 0.036), bev=0.35), pipe(np.linspace((-0.165, 0, -0.030), (-0.205, 0, -0.118), 8), [0.018, 0.019, 0.019, 0.0185, 0.019, 0.0195, 0.0195, 0.016], dk, 12, flat=0.75), box((0.062, 0.026, 0.092), dk, (-0.055, 0, -0.072), np.array(Matrix.Rotation(0.12, 3, 'Y')), 0.18), pipe(curve([(-0.150, 0, -0.038), (-0.128, 0, -0.060), (-0.098, 0, -0.058), (-0.088, 0, -0.036)], 12), 0.0042, dk, 8)]
+    L += [rod((-0.215, 0, 0.088), (0.03, 0, 0.088), 0.0165, dk, 18), pipe(np.linspace((0.025, 0, 0.088), (0.135, 0, 0.088), 5), [0.0165, 0.024, 0.0275, 0.0275, 0.0275], dk, 20), pipe(np.linspace((-0.285, 0, 0.088), (-0.210, 0, 0.088), 5), [0.0215, 0.0215, 0.0215, 0.020, 0.0165], dk, 18), rod((0.133, 0, 0.088), (0.138, 0, 0.088), 0.0235, lens, 18), rod((-0.289, 0, 0.088), (-0.284, 0, 0.088), 0.0175, lens, 16), rod((-0.085, 0, 0.088), (-0.085, 0, 0.122), 0.0125, dk, 14), rod((-0.085, 0, 0.088), (-0.085, -0.034, 0.088), 0.0115, dk, 14)] + [box((0.026, 0.026, 0.050), dk, (x, 0, 0.066)) for x in (-0.165, -0.01)]
+    for s in (-1, 1): L += [rod((0.335, s * 0.016, -0.010), (0.130, s * 0.030, -0.040), 0.0068, dk, 10), ball((0.012, 0.008, 0.010), dk, (0.125, s * 0.031, -0.041))]
+    return L
+def h_sniper():
+    """The Sniper of the Modern Age: a wide smock in patches of the player's colour, strips of torn cloth over shoulders, back and hat, knee pads, a rig with magazines, and a painted face."""
+    man = Man(BUNDLE); team, brim = camo('team-smock', [TEAM, '#1d3f8f', '#5c86df'], 10.0), camo('team-hat', [TEAM, '#1d3f8f', '#5c86df'], 14.0); dr = camo('trousers', ['#6f6a4a', '#4b4c33', '#94895f'], 10.0, mud=0.4); olive, dark, boot, pad, strapm = cloth('olive', '#5d5f3f', light='#8b8c66', scale=20.0), cloth('dark', '#33352c', light='#686a58', scale=20.0), leather('boot', '#5a4a34', light='#9a8562', mud=0.5), stuff('pad', '#2e302c', mottle=0.12, wear=0.7, light='#7d7d70', dirt=0.4, bump=0.1), cloth('strap', '#4c4d38', light='#7a7b5e'); steel = metal('steel', '#6e7276')
+    tr = trousers(man, dr, wide=0.024, roomy=0.17); co_ = coat(man, team, [tr], hem=0.700, flare=0.20, wide=0.015, roomy=0.08); B = boots(man, boot, leather('sole', '#17130e'), high=0.20); L = [tr, co_, *B, *laces(B, dark, (0.075, 0.185), 7), *bare(man, tone='#a77f58', beard=0.6), gloves(man, dark)]; T = torso(man, co_); TA = tree(co_)
+    for s in (-1, 1):
+        leg = tree(man.cut(lambda C, s=s: (C[:, 0] * s > 0) & (np.abs(C[:, 2] - 0.49) < 0.16), 'leg', tr)); x = s * 0.128; L.append(patch(leg, (s * 0.226, -0.5, 0.480), (-s * 0.22, 1, 0), 0.118, 0.165, pad, lift=0.004, bulge=0.016, thick=0.010, n=16, round_=0.7, ease=4)); L += [girdle(leg, (x, 0.0, z), (0, 0, 1), 0.020, 0.005, strapm, 0.002, 60)[0] for z in (0.445, 0.530)]
+        L += pocket(T, s * 0.095, 0.840, 0.115, 0.125, team); L += pocket(tree(tr), s * 0.62, 0.690, 0.110, 0.130, dr, y=-0.02, d=(-s, 0, 0))
+    L.append(ribbon(T, [(0.010, -0.5, 1.40), (0.010, -0.5, 0.715)], (0, 1, 0), 0.034, 0.004, team, n=60))
+    # what he wears over the smock: a rig with magazines, a belt, a small pack with a radio
+    L += braces(T, 1.150, 0.088, 0.070, 0.046, strapm, lift=0.007, thick=0.009)
+    b, P, N, _ = girdle(T, (0, -0.015, 1.150), (0, 0.04, 1), 0.105, 0.009, olive, lift=0.004); L.append(b)
+    for a in (-0.72, -0.24, 0.24, 0.72): i = int(np.argmin(np.abs(np.arctan2(P[:, 0], -P[:, 1] - 0.015) - a))); L += bag(P[i] + unit(N[i]) * 0.020, N[i] * [1, 1, 0], (0.060, 0.108, 0.036), olive, strapm, None, cover=0.42)
+    b, P, N, _ = girdle(T, (0, -0.015, 1.020), (0, 0.06, 1), 0.044, 0.009, dark, lift=0.005); L += [b, buckle(P, N, (0, -0.2, 1.020), pad, (0.056, 0.014, 0.040))]; L += bag((0.150, 0.095, 0.985), (0.9, 0.8, 0), (0.105, 0.120, 0.060), olive, olive, None); L += bag((-0.150, 0.085, 0.990), (-0.9, 0.8, 0), (0.090, 0.100, 0.055), olive, olive, None)
+    L += [box((0.250, 0.310, 0.110), olive, (0, 0.175, 1.215), frame((0, 1, 0.03)), 0.30, 4), box((0.190, 0.140, 0.055), olive, (0, 0.238, 1.150), frame((0, 1, 0.03)), 0.35, 3), box((0.256, 0.070, 0.116), strapm, (0, 0.176, 1.350), frame((0, 1, 0.03)), 0.35, 3), rod((0.105, 0.190, 1.34), (0.122, 0.205, 1.62), 0.0042, dark, 8), pipe(np.linspace((-0.150, 0.180, 1.040), (0.150, 0.180, 1.040), 20), 0.045, dr, 20)]
+    # the scarf, the hat, and strips of cloth that blur his outline
+    n0 = tree(man.cut(lambda C: (C[:, 2] > 1.30) & (C[:, 2] < 1.52) & (np.abs(C[:, 0]) < 0.17), 'n0'), co_)
+    L += wrap(n0, ((1.468, 0.28, 0.019), (1.450, 0.44, 0.022), (1.438, 0.60, 0.016)), olive, seed=5)
+    c, M = tilted((0, -0.040, 1.613), 2); sq = (0.95, 1.10); hat = lathe(smoothed([(0.0, 0.096), (0.050, 0.0955), (0.078, 0.091), (0.088, 0.080), (0.0925, 0.050), (0.0955, 0.014), (0.104, 0.006), (0.130, -0.002), (0.152, -0.012), (0.1535, -0.015), (0.150, -0.016), (0.128, -0.008), (0.100, 0.000), (0.091, 0.010), (0.087, 0.048), (0.080, 0.076), (0.0, 0.088)], 80), brim, 72, squash=sq); V = co(hat.data); a = np.arctan2(V[:, 1], V[:, 0]); q = np.hypot(V[:, 0], V[:, 1]); V[:, 2] += ss(0.10, 0.155, q) * (0.014 * np.cos(2 * a + 0.4) + 0.008 * np.sin(3 * a + 1.1) - 0.004); V[:, 2] += (q < 0.08) * 0.004 * np.sin(V[:, 0] * 70) * np.cos(V[:, 1] * 55); put(hat.data, V @ M.T + c); L.append(hat); a = np.linspace(0, 2 * np.pi, 72, endpoint=False); Q = np.column_stack([np.cos(a) * 0.0962 * sq[0], np.sin(a) * 0.0962 * sq[1], np.full(72, 0.024)]) @ M.T + c; L.append(strap(Q, (Q - c) * [1, 1, 0.15], 0.018, 0.005, strapm, closed=True))
+    straw, leaf, blue = stuff('straw', '#9a8c58', mottle=0.3, wear=0.4, dirt=0.5, bump=0.3, scale=50.0), stuff('leaf', '#4e5a2e', mottle=0.3, wear=0.4, dirt=0.5, bump=0.3, scale=50.0), cloth('team-strip', TEAM); g = np.random.default_rng(3); H = tree(hat)
+    for m, n_, r_ in ((leaf, 95, 0.0042), (straw, 60, 0.0036), (blue, 70, 0.0052)):
+        Rt, Dr = [], []
+        while len(Rt) < n_:
+            x, y = g.uniform(-0.21, 0.21), g.uniform(-0.10, 0.12); p, nn = onto(TA, (x, y, 1.8), (0, 0, -1))
+            if p is None or p[2] < 1.24 or abs(x) < 0.075: continue
+            Rt.append(p + nn * 0.004); Dr.append(np.array([np.sign(x) * 0.5, 0.3 * np.sign(y), 0]) + nn * 0.5)
+        L.append(tuft(Rt, Dr, 0.085, r_, m, 5, 6, curl=0.5, drop=0.85, spread=0.35)); t = g.uniform(0, 2 * np.pi, n_ // 3); L.append(tuft([c + M @ [math.cos(u) * 0.099, math.sin(u) * 0.112, 0.024] for u in t], [(math.cos(u), math.sin(u), 0.35) for u in t], 0.058, r_ * 0.9, m, 5, 6, curl=0.5, drop=0.9, spread=0.35))
+    clean(L); return L
+def h_railgun():
+    """The rifle of the Space Age: two long rails with rings that glow between them; 1.40 m long."""
+    wh, dk, st, gl = stuff('shell', '#b9bfc6', metal=0.2, mottle=0.06, wear=0.55, light='#eef1f4', dirt=0.55, bump=0.05), metal('black', '#25282e', wear=0.6), metal('rail', '#7a828c'), glow('coil', '#5fd0ff'); L = []
+    L += [loft([(-0.30, 0.004, 0.030, 0.020), (-0.26, 0.006, 0.050, 0.030), (-0.06, 0.008, 0.056, 0.034), (0.06, 0.010, 0.050, 0.032), (0.12, 0.012, 0.034, 0.026)], wh, power=5), box((0.20, 0.072, 0.030), dk, (-0.10, 0, 0.012), bev=0.25), box((0.130, 0.076, 0.012), gl, (-0.10, 0, 0.012), bev=0.3)]
+    for z in (0.034, -0.012): L += [box((0.700, 0.020, 0.018), st, (0.42, 0, z), bev=0.2), box((0.050, 0.026, 0.024), dk, (0.765, 0, z), bev=0.25)]
+    for i, x in enumerate(np.linspace(0.16, 0.70, 7)): L += [box((0.030, 0.034, 0.080), dk, (x, 0, 0.011), bev=0.22), box((0.012, 0.037, 0.040), gl, (x, 0, 0.011), bev=0.3)]
+    L += [box((0.560, 0.008, 0.010), gl, (0.43, 0, 0.011), bev=0.3), box((0.190, 0.026, 0.036), dk, (-0.375, 0, 0.004), bev=0.3), box((0.036, 0.036, 0.130), wh, (-0.478, 0, -0.022), bev=0.3), box((0.120, 0.020, 0.018), dk, (-0.400, 0, -0.062), np.array(Matrix.Rotation(0.16, 3, 'Y')), 0.3), pipe(np.linspace((-0.185, 0, -0.030), (-0.225, 0, -0.122), 6), [0.019, 0.020, 0.019, 0.020, 0.020, 0.016], dk, 12, flat=0.75), box((0.090, 0.034, 0.060), dk, (0.000, 0, -0.062), bev=0.25), pipe(curve([(-0.170, 0, -0.040), (-0.148, 0, -0.064), (-0.112, 0, -0.062), (-0.100, 0, -0.040)], 12), 0.0045, dk, 8)]
+    L += [box((0.190, 0.034, 0.040), dk, (-0.110, 0, 0.096), bev=0.3), box((0.040, 0.026, 0.040), dk, (-0.110, 0, 0.070)), rod((-0.017, 0, 0.096), (-0.008, 0, 0.096), 0.0145, gl, 16), rod((-0.212, 0, 0.096), (-0.203, 0, 0.096), 0.0135, gl, 16), rod((0.14, 0, -0.030), (0.30, 0, -0.030), 0.012, wh, 12)]
+    return L
+def h_rail():
+    """The Rail Gunner of the Space Age: hard plates in the player's colour with pale rims over a dark ribbed suit, a closed helmet with one bright slit and a sensor over the shooting eye, a large shield on the shoulder that leads, a pack with cells that glow and a hose to the weapon hand."""
+    man = Man(BUNDLE); team, suit, dk, grey, gl, stripe = stuff('team-plate', TEAM, metal=0.10, mottle=0.06, wear=0.60, light='#a9c2f2', dirt=0.7, bump=0.04), cloth('suit', '#2b2f37', light='#555b67', scale=30.0, grain=(420.0, 1.0)), metal('black', '#1f2227', wear=0.5), stuff('greyplate', '#8f979f', metal=0.25, mottle=0.08, wear=0.7, light='#e3e8ee', dirt=0.7, bump=0.05), glow('cell', '#5fd0ff'), stuff('pale', '#d9dde0', metal=0.05, mottle=0.06, wear=0.4, dirt=0.6, bump=0.04)
+    body = garment(man, lambda C: C[:, 2] < 1.47, lambda V: 0.007 + 0.0 * V[:, 2], 'suit', plain=5, sub=1); V = co(body.data); put(body.data, V + normals(body.data) * (0.0032 * np.sin(V[:, 2] * 420) * ((np.abs(V[:, 2] - 1.12) < 0.07) | (np.abs(V[:, 2] - 0.50) < 0.09) | ((man.arm(V) > 0.5) & (np.abs(V[:, 2] - 1.12) < 0.06))))[:, None]); body.data.materials.append(suit); L = [body]; notarm = lambda C: man.arm(C) < 0.5
+    def P_(*a, **k): q = plate(man, *a, **k); L.extend(q if isinstance(q, list) else [q]); return q
+    def lines(T, runs, d, w=0.005, mat=dk, lift=0.0):      # joints between the plates
+        for r_ in runs: L.append(ribbon(T, r_, d, w, 0.003, mat, lift=lift, n=24, ease=2))
+    def bolts(T, spots, d, r_=0.0055, mat=grey):
+        for c in spots:
+            p, n = onto(T, c, d)
+            if p is not None: L.append(ball((r_, r_, r_ * 0.6), mat, p, frame(n), 10))
+    # chest, back and belly
+    front = P_(lambda C: notarm(C) & (C[:, 2] > 1.10) & (C[:, 2] < 1.46) & (C[:, 1] < 0.05), [((0, 0, 1.175), (0, -0.25, -1)), ((0, -0.05, 1.428), (0, -0.45, 1)), ((0, 0.002, 0), (0, 1, 0)), ((0.147, 0, 1.30), (1, 0, 0.45)), ((-0.147, 0, 1.30), (-1, 0, 0.45))], lambda V: 0.030 + 0.016 * ss(1.2, 1.32, V[:, 2]) * ss(0.12, 0.03, np.abs(V[:, 0])), team, plain=60, thick=0.016, bev=0.006, trim=stripe)
+    P_(lambda C: notarm(C) & (C[:, 2] > 1.10) & (C[:, 2] < 1.46) & (C[:, 1] > -0.05), [((0, 0, 1.175), (0, 0.2, -1)), ((0, 0.03, 1.425), (0, 0.4, 1)), ((0, 0.012, 0), (0, -1, 0)), ((0.147, 0, 1.30), (1, 0, 0.45)), ((-0.147, 0, 1.30), (-1, 0, 0.45))], 0.030, team, plain=60, thick=0.016, bev=0.006, trim=stripe)
+    for z0, z1 in ((1.128, 1.162), (1.088, 1.120), (1.048, 1.080)): P_(lambda C: notarm(C) & (C[:, 2] > 1.02) & (C[:, 2] < 1.19), [((0, 0, z0), (0, 0, -1)), ((0, 0, z1), (0, 0, 1))], 0.021, grey, plain=50, thick=0.010, bev=0.004)
+    P_(lambda C: notarm(C) & (C[:, 2] > 0.93) & (C[:, 2] < 1.09), [((0, 0, 0.985), (0, 0, -1)), ((0, 0, 1.038), (0, 0, 1))], 0.026, dk, plain=50, thick=0.014, bev=0.005); L.append(box((0.062, 0.022, 0.048), stripe, (0, -0.172, 1.010), bev=0.3))
+    Tc = tree(*front); lines(Tc, [[(0, -0.6, 1.41), (0, -0.6, 1.30)], [(-0.10, -0.6, 1.215), (-0.045, -0.6, 1.285), (0.045, -0.6, 1.285), (0.10, -0.6, 1.215)]], (0, 1, 0)); bolts(Tc, [(x, -0.6, z) for x in (-0.115, 0.115) for z in (1.37, 1.27)] + [(x, -0.6, 1.20) for x in (-0.055, 0.055)], (0, 1, 0))
+    L += [patch(Tc, (0.075, -0.6, 1.335), (0, 1, 0), 0.044, 0.012, gl, lift=0.001, thick=0.004, n=6, round_=0.1), patch(Tc, (0, -0.6, 1.240), (0, 1, 0), 0.070, 0.040, dk, lift=0.001, bulge=0.004, thick=0.008, n=10, round_=0.3), patch(Tc, (0, -0.6, 1.240), (0, 1, 0), 0.044, 0.016, gl, lift=0.012, thick=0.003, n=8, round_=0.3)]
+    for s in (-1, 1):
+        side = lambda C, s=s: C[:, 0] * s > 0.0
+        th = P_(lambda C: side(C) & notarm(C) & (C[:, 2] > 0.56) & (C[:, 2] < 1.0), [((0, 0, 0.925), (s * -0.35, 0, 1)), ((0, 0, 0.625), (0, 0.25, -1)), ((s * 0.070, 0, 0), (-s, 0, 0)), ((0, 0.052, 0), (0, 1, 0))], 0.026, team, plain=40, thick=0.013, bev=0.006, trim=stripe); Tt = tree(*th); lines(Tt, [[(s * 0.09, -0.6, 0.72), (s * 0.20, -0.6, 0.76)]], (0, 1, 0)); L.append(pod((0.022, 0.050, 0.060), dk, (s * 0.214, 0.010, 0.800), square=0.5, seg=20))
+        sh = P_(lambda C: side(C) & notarm(C) & (C[:, 2] > 0.10) & (C[:, 2] < 0.50), [((0, 0, 0.418), (0, 0.3, 1)), ((0, 0, 0.135), (0, 0, -1)), ((0, 0.058, 0), (0, 1, 0))], lambda V: 0.024 + 0.012 * ss(0.30, 0.16, V[:, 2]), team, plain=30, thick=0.012, bev=0.006, trim=stripe); q = co(sh[0].data); m = q[:, 0].mean(); lines(tree(*sh), [[(m, -0.6, 0.39), (m, -0.6, 0.16)]], (0, 1, 0), 0.010, stripe)
+        P_(lambda C: side(C) & notarm(C) & (np.abs(C[:, 2] - 0.485) < 0.11), [((0, 0, 0.560), (0, 0.35, 1)), ((0, 0, 0.436), (0, 0.35, -1)), ((0, -0.010, 0), (0, 1, 0))], lambda V: 0.034 + 0.012 * ss(0.05, 0.0, np.abs(V[:, 2] - 0.49)), grey, plain=30, thick=0.012, bev=0.005)
+        e, w = np.array([s * 0.270, 0.0, 1.120]), np.array([s * 0.360, -0.060, 0.900]); ax = unit(w - e); fa = P_(lambda C: side(C) & (man.arm(C) > 0.5) & (C[:, 2] < 1.18) & (C[:, 2] > 0.86), [(e + (w - e) * 0.18, -ax), (e + (w - e) * 0.93, ax)], 0.019, team, plain=20, thick=0.011, bev=0.005, trim=stripe); el = tree(man.cut(lambda C: side(C) & (man.arm(C) > 0.5) & (C[:, 2] < 1.20) & (C[:, 2] > 1.02), 'el')); L.append(patch(el, (s * 0.60, 0.12, 1.13), (-s, -0.25, -0.05), 0.075, 0.085, grey, lift=0.012, bulge=0.012, thick=0.010, n=12, round_=0.8, ease=3))
+        a = np.array([s * 0.190, 0.0, 1.345]); R = frame((s * 0.80, -0.04, 0.60)); lead = s > 0; k = 1.22 if lead else 1.0      # the shoulder that leads carries the larger shield
+        for grow, down, m_ in ((1.0, 0.0, team), (1.055, -0.010, stripe)): L.append(lathe(smoothed([(0.0, 0.052), (0.034, 0.050), (0.062, 0.040), (0.080, 0.020), (0.088, -0.008), (0.090, -0.036), (0.084, -0.038), (0.078, -0.010), (0.0, 0.034)], 40), m_, 44, a + R @ [0, 0.004 if lead else 0, 0.026 + down], R @ np.diag([1.0, 1.0, 1.0]), squash=(1.14 * k * grow, 0.95 * k * grow)))
+        Ts = tree(L[-2]); lines(Ts, [[a + R @ [-0.06 * k, 0.018, 0.3], a + R @ [0.06 * k, 0.018, 0.3]]], tuple(-R[:, 2]), 0.013, stripe, 0.0015); bolts(Ts, [a + R @ [x * k, -0.030, 0.3] for x in (-0.045, 0.045)], tuple(-R[:, 2]), 0.007)
+    B = boots(man, dk, stuff('sole', '#111317', bump=0), high=0.17); L += B; L.append(gloves(man, dk, 0.006)); Tb = tree(B[0], *[o for o in B[1:] if o.name.startswith('ball')]); Vb = co(B[0].data)
+    for s in (-1, 1): q = Vb[(Vb[:, 0] * s > 0) & (Vb[:, 2] < 0.05)]; tip, heel = q[q[:, 1].argmin()], q[q[:, 1].argmax()]; d = unit((tip - heel) * [1, 1, 0]); L.append(patch(Tb, tip - d * 0.062 + [0, 0, 0.5], (0, 0, -1), 0.076, 0.105, grey, up=tuple(d), lift=0.003, bulge=0.010, thick=0.010, n=16, round_=0.6, ease=4))
+    # helmet: a shell flattened at the sides, a jaw with two filters, one slit, the sensor
+    c = np.array([0, -0.036, 1.578]); shell = pod((0.098, 0.128, 0.122), team, c, square=0.80, seg=56); jaw = pod((0.070, 0.074, 0.058), grey, (0, -0.092, 1.502), square=0.62, seg=40); L += [shell, jaw]; Th = tree(shell, jaw); L += [patch(Th, (0, -0.6, 1.580), (0, 1, 0), 0.172, 0.080, dk, lift=0.001, bulge=0.002, thick=0.007, n=26, round_=0.30, ease=2), patch(Th, (0, -0.6, 1.582), (0, 1, 0), 0.146, 0.026, gl, lift=0.010, bulge=0.001, thick=0.003, n=22, round_=0.25)]
+    L += [ribbon(Th, [(0, -0.128, 1.9), (0, -0.03, 1.9), (0, 0.075, 1.9)], (0, 0, -1), 0.044, 0.012, stripe, n=30), rod((-0.066, -0.190, 1.606), (-0.066, -0.110, 1.606), 0.023, dk, 20), rod((-0.066, -0.194, 1.606), (-0.066, -0.189, 1.606), 0.0155, gl, 18), box((0.024, 0.100, 0.036), dk, (-0.098, -0.075, 1.606), bev=0.3)]
+    for s in (-1, 1): L += [rod((s * 0.050, -0.150, 1.488), (s * 0.066, -0.176, 1.480), 0.019, dk, 18), rod((s * 0.066, -0.176, 1.480), (s * 0.068, -0.179, 1.479), 0.013, grey, 14), lathe([(0.0, 0.016), (0.026, 0.014), (0.032, 0.004), (0.032, -0.010), (0.0, -0.010)], grey, 24, (s * 0.098, -0.026, 1.570), frame((s, 0, 0)))]
+    lines(Th, [[(s * 0.055, -0.115, 1.9), (s * 0.055, 0.06, 1.9)] for s in (-1, 1)], (0, 0, -1), 0.004); L.append(rod((0.108, 0.0, 1.585), (0.112, 0.022, 1.735), 0.0042, dk, 8))
+    n0 = tree(man.cut(lambda C: (C[:, 2] > 1.36) & (C[:, 2] < 1.52) & (np.abs(C[:, 0]) < 0.14), 'n0')); L += [girdle(n0, (0, -0.045, z), (0, -0.30, 1), 0.024, 0.018, m_, lift=l_)[0] for z, m_, l_ in ((1.452, dk, 0.006), (1.430, grey, 0.012))]
+    # the pack with its cells, and the hose to the hand that shoots
+    F = frame((0, 1, 0.05)); L += [box((0.240, 0.310, 0.095), grey, (0, 0.160, 1.250), F, 0.28, 4), box((0.250, 0.060, 0.105), dk, (0, 0.160, 1.255), F, 0.25, 3), box((0.150, 0.070, 0.110), stripe, (0, 0.166, 1.385), F, 0.3, 3), box((0.200, 0.060, 0.070), dk, (0, 0.165, 1.080), F, 0.3, 3)]
+    for s in (-1, 1): L += [rod((s * 0.066, 0.212, 1.135), (s * 0.066, 0.217, 1.345), 0.031, dk, 20), rod((s * 0.066, 0.214, 1.180), (s * 0.066, 0.216, 1.300), 0.0335, gl, 20)] + [rod((s * 0.066, 0.214, z), (s * 0.066, 0.2145, z + 0.007), 0.036, dk, 20) for z in (1.216, 1.256)]
+    L.append(pipe(curve([(-0.110, 0.170, 1.110), (-0.215, 0.135, 1.080), (-0.300, 0.060, 1.085), (-0.330, 0.012, 1.010), (-0.352, -0.020, 0.950)], 40), 0.0105 + 0.0016 * np.sin(np.arange(40) * 1.9), dk, 10)); L += bag((0.150, 0.110, 0.965), (0.8, 0.8, 0), (0.090, 0.100, 0.050), dk, grey, None, cover=0.40)
+    clean(L); return L
+
 VIEW = [((0, -3, 1.2), (0, 0, 0.87), 1.95), ((-2.2, -2.2, 1.7), (0, 0, 0.87), 1.95), ((2.0, 2.4, 1.7), (0, 0, 0.87), 1.95), ((-1.2, -2.6, 1.8), (0, -0.02, 1.52), 0.50)]; GUNVIEW = [((0, -3, 0.9), (0.12, 0, 0.8), 1.4), ((0.8, 2, 1.8), (0.12, 0, 0.8), 1.4)]
+ARMS = {'h_longrifle', 'h_scoped', 'h_sniperrifle', 'h_railgun'}
 if __name__ == '__main__':
     import time
     for n in NAMES:
         t = time.time(); L = globals()[n]()
-        if n == 'h_longrifle': clean(L)
-        o = master(L, n, OUT); n == 'h_longrifle' and o.data.transform(Matrix.Translation((0, 0, 0.8))); photograph(f'{PICS}/{n}', GUNVIEW if n == 'h_longrifle' else VIEW, (1400, 700) if n == 'h_longrifle' else (720, 1040)); bpy.data.objects.remove(o); print('MADE', n, round(time.time() - t, 1), 's', flush=True)
+        if n in ARMS: clean(L)
+        o = master(L, n, OUT); n in ARMS and o.data.transform(Matrix.Translation((0, 0, 0.8))); photograph(f'{PICS}/{n}', GUNVIEW if n in ARMS else VIEW, (1400, 700) if n in ARMS else (720, 1040)); bpy.data.objects.remove(o); print('MADE', n, round(time.time() - t, 1), 's', flush=True)

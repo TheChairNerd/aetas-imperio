@@ -88,9 +88,10 @@ export function createBlocks(C, Q) {
     const stone = tint.mul(mix(vec3(1), pic, LOOK.y)).mul(n(w.mul(0.13)).r.mul(0.5).add(0.72)).mul(mix(vec3(1), vec3(0.62, 0.56, 0.46), smoothstep(-0.35, 0.05, ragged))), shadow = dim.mul(0.62), alpha = max(cover, shadow), k = cover.div(max(alpha, 0.001)); m.colorNode = shade(snowed(mix(vec3(0.028, 0.024, 0.018), stone.mul(mix(float(1), float(0.42), dim)), k), smoothstep(0.35, 0.7, sky), 0.35, float(1))); m.opacityNode = alpha.mul(raised.mul(0.8).add(0.2)).mul(solid); m.roughnessNode = float(0.92); m.aoNode = clamp(sky.mul(1.1).add(0.1), 0, 1);
     if (Q.fine !== false && TEX.buildN) { const g = texture(TEX.buildN, q).depth(layer).rgb; m.normalNode = transformNormalToView(normalize(vec3(g.r.mul(2).sub(1).mul(0.8).mul(cover), 1, g.g.mul(2).sub(1).mul(-0.8).mul(cover)))); } return m; };
   /** high(x, y) = the height of the land; x, y = where the building stands. */
+  const drape = (m, x, y, base, high) => { const pos = m.geometry.attributes.position, at = m.geometry.attributes.aSpot; for (let i = 0; i < pos.count; i++) pos.setY(i, Math.max(high(x + at.getX(i), y + at.getY(i)), 0) - base + 0.022); pos.needsUpdate = true; m.geometry.computeBoundingSphere(); };
   function yardOf(e, q, x, y, base, high, paved = 1) {
-    const over = 0.75, W = e.w + over * 2, D = e.d + over * 2, a = Math.max(2, Math.round(W / 0.5)), b = Math.max(2, Math.round(D / 0.5)), g = new THREE.PlaneGeometry(W, D, a, b).rotateX(-Math.PI / 2), pos = g.attributes.position, at = new Float32Array(pos.count * 2); for (let i = 0; i < pos.count; i++) { const u = pos.getX(i), v = pos.getZ(i); at[i * 2] = u; at[i * 2 + 1] = v; pos.setY(i, Math.max(high(x + u, y + v), 0) - base + 0.022); } g.setAttribute('aSpot', new THREE.BufferAttribute(at, 2)); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, ground()), [row, colour] = floorOf(q); m.receiveShadow = true; m.renderOrder = -1; m.userData = { floor: row, tint: new THREE.Color(colour), reach: new THREE.Vector2(e.w / 2 - 0.04, e.d / 2 - 0.04), paved, lo: e.lo, size: e.size, air: e.air, yard: true, raised: 1 }; return m;
+    const over = 0.75, W = e.w + over * 2, D = e.d + over * 2, a = Math.max(2, Math.round(W / 0.5)), b = Math.max(2, Math.round(D / 0.5)), g = new THREE.PlaneGeometry(W, D, a, b).rotateX(-Math.PI / 2), pos = g.attributes.position, at = new Float32Array(pos.count * 2); for (let i = 0; i < pos.count; i++) { const u = pos.getX(i), v = pos.getZ(i); at[i * 2] = u; at[i * 2 + 1] = v; } g.setAttribute('aSpot', new THREE.BufferAttribute(at, 2));
+    const m = new THREE.Mesh(g, ground()), [row, colour] = floorOf(q); m.receiveShadow = true; m.renderOrder = -1; m.userData = { floor: row, tint: new THREE.Color(colour), reach: new THREE.Vector2(e.w / 2 - 0.04, e.d / 2 - 0.04), paved, lo: e.lo, size: e.size, air: e.air, yard: true, raised: 1 }; drape(m, x, y, base, high); return m;
   }
 
   let leaf = null; const leafy = () => { if (leaf) return leaf; const m = leaf = leafMaterial(C, { many: false, fill: 0.16 }), was = m.colorNode; m.colorNode = Fn(() => { Discard(raised.lessThan(0.999).and(positionGeometry.y.greaterThan(tall.mul(raised)))); return was; })(); return m; };
@@ -106,5 +107,5 @@ export function createBlocks(C, Q) {
   function drop(g) { g.parent?.remove(g); g.traverse((m) => { if (m.userData.yard) m.geometry.dispose(); if (m.userData.jets) m.dispose(); }); for (const e of g.userData.back || []) release(e); g.userData.back = []; }
   /** Puts every block under g into the surfaces that are switched on now. */
   const again = (g) => g.traverse((m) => { if (m.isMesh && m.geometry.attributes.aPaint && !m.material.transparent) m.material = coat(m.geometry.attributes.aChunk ? 'ruin' : 'plain'); });
-  return { coat, stand, ruined, drop, again, yardOf, order };
+  return { coat, stand, ruined, drop, again, yardOf, drape, order };
 }

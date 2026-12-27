@@ -9,7 +9,7 @@
 //      wherever the game itself works. Only sent while you are actually speaking.
 // A player's setting can force one way: 'auto' (all of the above), 'direct' (never through the referee),
 // 'relay' (always through the referee). People are named by the public id the referee gives each seat (`pid`).
-const onTap = (f) => { for (const k of ['pointerup', 'keydown']) addEventListener(k, f, { capture: true, passive: true }); }, ICE = [];      // on a home network the devices find each other by themselves, nobody outside is asked
+const onTap = (f) => { for (const k of ['pointerup', 'keydown']) addEventListener(k, f, { capture: true, passive: true }); }, ICE = [];      // on a home network the devices find each other by themselves, nobody outside is asked; a table on the internet brings its own list
 try { const more = JSON.parse(import.meta.env.VITE_HM_ICE || '[]'); if (Array.isArray(more)) ICE.push(...more); } catch { /* not valid JSON: ignored */ }
 const RATE = 12000, CHUNK = 2400, WAIT = 7000;          // relay sound: 12 kHz, 0.2 s pieces; how long a direct link gets before the fallback
 // 8-bit "mu-law": the old telephone trick, one byte a sample with more detail where the ear needs it
@@ -25,7 +25,7 @@ const dec = (b) => { const y = b / 127.5 - 1; return Math.sign(y) * (256 ** Math
  *   status(pid)         'direct' | 'relay' | 'connecting' | 'none'
  * onLevel(pid, level 0..1, or null when silent) drives that person's glow. onChange() fires when a link changes.
  */
-export function createVoice({ net, onLevel = () => {}, onChange = () => {} }) {
+export function createVoice({ net, ice = [], onLevel = () => {}, onChange = () => {} }) {
   const peers = new Map();            // pid -> { born, id, pc, audio, el, an, relay: { gain, an, n0, t0 }, lvl, hold, state }
   const muted = new Set(); let heard = () => true;            // heard(pid): may this person hear me? (everybody, or only my side)
   let me = null, mic = null, volume = 1, ac = null, raf = 0, live = false, mode = 'auto';
@@ -48,7 +48,7 @@ export function createVoice({ net, onLevel = () => {}, onChange = () => {} }) {
   // every call carries its own number: an answer or an address that belongs to an earlier, replaced call is ignored
   function call(pid, x, id) {
     hangUp(x); x.state = 'connecting'; x.id = id;
-    const pc = x.pc = new RTCPeerConnection({ iceServers: ICE }); x.ice = []; x.iceT = 0;
+    const pc = x.pc = new RTCPeerConnection({ iceServers: [...ICE, ...ice] }); x.ice = []; x.iceT = 0;
     const flush = () => { x.iceT = 0; if (x.ice.length) send(pid, { k: 'ice', id, d: x.ice.splice(0) }); };      // addresses go out in small batches
     pc.onicecandidate = (e) => { if (e.candidate) { x.ice.push(e.candidate.toJSON()); if (!x.iceT) x.iceT = setTimeout(flush, 250); } else { clearTimeout(x.iceT); flush(); } };
     pc.ontrack = (e) => {

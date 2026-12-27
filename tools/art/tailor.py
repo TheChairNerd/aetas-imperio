@@ -59,6 +59,17 @@ def stuff(name, col, metal=0.0, mottle=0.16, wear=0.35, light=None, dirt=0.35, m
     if metal: v = node('ShaderNodeValue'); v.outputs[0].default_value = metal; L.new(v.outputs[0], b.inputs['Metallic'])
     if bump: q = node('ShaderNodeBump'); q.inputs['Strength'].default_value = bump; q.inputs['Distance'].default_value = 0.004; L.new(noise(scale * 5, 5.0, streak), q.inputs['Height']); L.new(q.outputs[0], b.inputs['Normal'])
     MATS[name] = m; return m
+def camo(name, cols, scale=9.0, stretch=(1, 1, 1.6), **k):
+    """Cloth in patches of several colours."""
+    if name in MATS: return MATS[name]
+    m = stuff(name, cols[0], **{**dict(mottle=0.08, wear=0.22, dirt=0.4, bump=0.18), **k}); t = m.node_tree; N, L = t.nodes, t.links; b = N['Principled BSDF']; out = b.inputs['Base Color'].links[0].from_socket; geo = N.new('ShaderNodeNewGeometry')
+    for i, c in enumerate(cols[1:]):
+        n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = scale * (1 + 0.25 * i); n.inputs['Detail'].default_value = 2.5; mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = stretch; mp.inputs['Location'].default_value = (i * 7.3 + 1, i * 3.1, i * 5.7); L.new(geo.outputs['Position'], mp.inputs[0]); L.new(mp.outputs[0], n.inputs['Vector']); r = N.new('ShaderNodeMapRange'); r.inputs[1].default_value, r.inputs[2].default_value = 0.535, 0.555; L.new(n.outputs[0], r.inputs[0]); w = N.new('ShaderNodeMath'); w.operation = 'MULTIPLY'; w.inputs[1].default_value = 0.88; L.new(r.outputs[0], w.inputs[0]); x = N.new('ShaderNodeMix'); x.data_type = 'RGBA'; L.new(w.outputs[0], x.inputs[0]); L.new(out, x.inputs[6]); x.inputs[7].default_value = (*hexa(c), 1); out = x.outputs[2]
+    L.new(out, b.inputs['Base Color']); return m
+def glow(name, col, strength=3.0):
+    """Light of its own; castbake.py knows it by the name (glow-)."""
+    if 'glow-' + name in MATS: return MATS['glow-' + name]
+    m = stuff('glow-' + name, col, mottle=0.05, wear=0, dirt=0, bump=0); b = m.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (*hexa(col), 1); b.inputs['Emission Strength'].default_value = strength; return m
 def tinted(name, attr='Col'):
     """Skin: its colours are painted on the corners (see Man)."""
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; a = t.nodes.new('ShaderNodeVertexColor'); a.layer_name = attr; t.links.new(a.outputs[0], t.nodes['Principled BSDF'].inputs['Base Color']); return m
@@ -167,13 +178,34 @@ def ball(r, mat, at=(0, 0, 0), M=np.eye(3), seg=20, name='ball'):
     bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=seg // 2, radius=1); np.linalg.det(np.asarray(M, float)) < 0 and bmesh.ops.reverse_faces(bm, faces=bm.faces); me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); me.materials.append(mat); put(me, co(me) * np.broadcast_to(r, 3) @ np.asarray(M).T + at); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); return o
 def lathe(prof, mat, seg=48, at=(0, 0, 0), M=np.eye(3), name='lathe', squash=(1, 1)):
     """A turned shape: prof is a list of (radius, height)."""
-    p = np.array(prof, float); a = np.arange(seg) / seg * 2 * np.pi; V = np.stack([np.outer(p[:, 0], np.cos(a)) * squash[0], np.outer(p[:, 0], np.sin(a)) * squash[1], np.repeat(p[:, 1:], seg, 1)], -1).reshape(-1, 3); n = len(p); F = [(i * seg + j, i * seg + (j + 1) % seg, (i + 1) * seg + (j + 1) % seg, (i + 1) * seg + j) for i in range(n - 1) for j in range(seg)]; return thing(name, V @ np.asarray(M).T + at, F, mat)
+    p = np.array(prof, float); a = np.arange(seg) / seg * 2 * np.pi; V = np.stack([np.outer(p[:, 0], np.cos(a)) * squash[0], np.outer(p[:, 0], np.sin(a)) * squash[1], np.repeat(p[:, 1:], seg, 1)], -1).reshape(-1, 3); n = len(p); F = [(i * seg + j, i * seg + (j + 1) % seg, (i + 1) * seg + (j + 1) % seg, (i + 1) * seg + j) for i in range(n - 1) for j in range(seg)]; o = thing(name, V @ np.asarray(M).T + at, F, mat); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6); max(p[0, 0], p[-1, 0]) < 1e-6 and bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); return o
+def pod(r, mat, at=(0, 0, 0), M=np.eye(3), square=0.7, seg=32, name='pod'):
+    """Something between a ball and a box: helmets, tanks, casings. square: 1 is a ball, 0.3 nearly a box."""
+    o = ball(1, mat, seg=seg, name=name); V = co(o.data); V = np.sign(V) * np.abs(V) ** square; put(o.data, V * np.broadcast_to(r, 3) @ np.asarray(M).T + at); return o
 def tuft(roots, dirs, length, r, mat, seg=5, n=7, curl=0.3, drop=0.5, spread=0.25, name='tuft'):
     """Locks of hair or feathers: each starts at a root, leaves along its direction and bends down."""
     L = []
     for p, d in zip(roots, dirs):
         d = unit(np.array(d, float) + rng.normal(0, spread, 3)); l = length * rng.uniform(0.75, 1.2); s = np.linspace(0, 1, n)[:, None]; side = rng.normal(0, curl, 3); P = np.array(p) + d * l * s + np.array([0, 0, -drop]) * l * s ** 2 + side * l * 0.35 * s ** 2; L.append(pipe(P, r * np.sin(np.clip(s[:, 0] * 0.86 + 0.14, 0, 1) * math.pi) ** 0.6 + r * 0.05, mat, seg, flat=0.6))
     return join(L, name)
+
+def patch(T, c, d, w, h, mat, up=(0, 0, 1), lift=0.002, bulge=0.0, thick=0.004, n=12, round_=0.25, ease=1, name='patch'):
+    """A piece of cloth or plate laid on what is worn: seen from c along d, w wide and h high. Pockets, flaps, badges, visors."""
+    d = unit(np.array(d, float)); r_ = unit(np.cross(d, np.array(up, float))); u = np.cross(r_, d); g = np.linspace(-1, 1, n); A, B = np.meshgrid(g, g, indexing='ij'); X, Y = A * np.sqrt(1 - round_ * B ** 2 / 2) * w / 2, B * np.sqrt(1 - round_ * A ** 2 / 2) * h / 2; P, N = np.zeros((n, n, 3)), np.zeros((n, n, 3)); ok = np.zeros((n, n), bool); c = np.array(c, float)
+    for i in range(n):
+        for j in range(n):
+            p, m = onto(T, c + r_ * X[i, j] + u * Y[i, j], d)
+            if p is not None: P[i, j], N[i, j], ok[i, j] = p, m, True
+    deep = np.median((P[ok] - c) @ d) if ok.any() else 0
+    for i, j in zip(*np.nonzero(~ok)): P[i, j] = c + r_ * X[i, j] + u * Y[i, j] + d * deep; N[i, j] = -d
+    for _ in range(ease): P[1:-1, 1:-1] = (P[1:-1, 1:-1] * 2 + P[:-2, 1:-1] + P[2:, 1:-1] + P[1:-1, :-2] + P[1:-1, 2:]) / 6; N[1:-1, 1:-1] = (N[1:-1, 1:-1] * 2 + N[:-2, 1:-1] + N[2:, 1:-1] + N[1:-1, :-2] + N[1:-1, 2:]) / 6
+    N = unit(N * 0.7 - d * 0.3); V = P + N * (lift + bulge * ((1 - A ** 4) * (1 - B ** 4)))[..., None]; o = thing(name, V.reshape(-1, 3), [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(n - 1) for j in range(n - 1)], mat); bm = bmesh.new(); bm.from_mesh(o.data); sum((f.normal for f in bm.faces), Vector()).dot(Vector(d)) > 0 and bmesh.ops.reverse_faces(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); return solid(o, ('SOLIDIFY', dict(thickness=thick, offset=1.0, use_rim=True)))
+def plate(man, keep, planes, away, mat, plain=24, thick=0.010, bev=0.004, src=None, name='plate', trim=None):
+    """Armour that follows the body: cut with clean straight edges. planes: (a point, the way that is cut off); trim: paint of a rim that looks out from below."""
+    if trim: return [plate(man, keep, planes, away, mat, plain, thick, bev, src, name), plate(man, keep, [(np.array(a, float) + unit(np.array(n, float)) * 0.0075, n) for a, n in planes], (lambda V: away(V) - 0.004) if callable(away) else away - 0.004, trim, plain, thick, bev * 0.7, src, name)]
+    q = man.cut(keep, name, src); put(q.data, blur(q.data, co(q.data), 0.5, plain)); V = co(q.data); put(q.data, V + normals(q.data) * np.broadcast_to(away(V) if callable(away) else away, len(V))[:, None]); bm = bmesh.new(); bm.from_mesh(q.data)
+    for a, n in planes: bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], plane_co=Vector(a), plane_no=Vector(n), clear_outer=True)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0008); bm.to_mesh(q.data); bm.free(); q.data.materials.clear(); q.data.materials.append(mat); solid(q, ('SOLIDIFY', dict(thickness=thick, offset=1.0, use_rim=True)), ('BEVEL', dict(width=bev, segments=2, limit_method='ANGLE', angle_limit=0.9))); q.data.polygons.foreach_set('use_smooth', np.ones(len(q.data.polygons), bool)); return q
 
 # ── keep and look ──────────────────────────────────────────────────────────────────────────
 def master(L, name, folder):

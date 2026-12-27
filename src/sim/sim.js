@@ -308,7 +308,7 @@ function updateUnit(S, u) {
     }
     case 'build': {
       const b = S.byId.get(o.b), full = b && stat(S, b.p, b.type).hp; if (b && b.done && !works(b)) { next(S, u); break; } if (!b || b.hp <= 0 || (b.done && b.hp >= full)) { b && b.hp > 0 ? afterBuild(S, u, b) : next(S, u); break; } const flat = BUILDINGS[b.type].flat;
-      if (!goTo(S, u, b.tx, b.ty, b.size, b.size, u.r + (flat ? 0.05 : 0.22))) { if (u.stuck > 260) next(S, u); break; } act(S, u, 'work'); u.dx = b.x - u.x; u.dy = b.y - u.y; const e = stat(S, u.p, 'eco'), v = (S.players[u.p].quick ? 25 : 1) * (b.hands++ ? 0.5 : 1) * e.build / (BUILDINGS[b.type].time * TPS);
+      if (!goTo(S, u, b.tx, b.ty, b.size, b.size, u.r + (flat ? 0.05 : 0.22))) { if (u.stuck > 260) { if (!b.done && S.tick - (b.cut ?? -999) > 400) { b.cut = S.tick; S.events.push({ k: 'noway', p: u.p, x: b.x, y: b.y }); } next(S, u); } break; } act(S, u, 'work'); u.dx = b.x - u.x; u.dy = b.y - u.y; const e = stat(S, u.p, 'eco'), v = (S.players[u.p].quick ? 25 : 1) * (b.hands++ ? 0.5 : 1) * e.build / (BUILDINGS[b.type].time * TPS);
       if (b.done) { const P = S.players[u.p]; if (P.res[1] <= 0) break; P.res[1] = Math.max(0, P.res[1] - v * 40); b.hp = Math.min(full, b.hp + full * v); break; }
       b.progress += v; b.hp = Math.min(full, b.hp + full * 0.92 * v); if (b.progress >= 1) { b.done = true; b.progress = 1; S.events.push({ k: 'built', id: b.id, p: b.p, type: b.type, x: b.x, y: b.y }); if (b.type === 'beacon') { b.lit = S.tick; S.events.push({ k: 'beacon', p: b.p, x: b.x, y: b.y }); } afterBuild(S, u, b); } break;
     }

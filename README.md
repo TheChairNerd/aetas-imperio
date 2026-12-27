@@ -14,6 +14,7 @@ friends on one Wi-Fi: PCs, Macs, iPads, tablets and phones in the same match. No
 - **A map editor** with brushes for water, woods, cliffs and marsh, and with buildings, troops, animals and 50 pieces of scenery to set down.
 - **Made for fingers and for a mouse**: everything has a button within reach of a thumb.
 - **Voice between friends**, straight from device to device.
+- **Friends anywhere**: open a table, send the link, play. The matches run between the players' own browsers, and when the host drops out, somebody else takes over.
 
 ## Play offline
 
@@ -32,6 +33,16 @@ The game opens in your browser. Keep the small window open while you play; closi
 
 Best in a current Chrome, Edge or Safari. The game draws with WebGPU and falls back to WebGL 2 where that is missing. If it is slow, choose lighter
 pictures in the settings.
+
+## Play with friends over the internet
+
+"Play with friends" opens a table with a code of five letters. Friends open the link or type the code. For this, the game needs a small meeting place where the
+browsers find each other; it never sees the match, unless two devices cannot reach each other directly, and then it passes their messages on.
+
+- **To try it**: `npm run meet` starts one on this computer, and `npm run dev` finds it by itself.
+- **For your own website**: run `server/meet-here.js` on a server behind https, or put `server/aws/template.yaml` on AWS. Then build the game with the address:
+  `VITE_HM_MEET=wss://play.example.com npm run build`. Without an address the game offers only the LAN party.
+- To find each other's address, the browsers ask a public STUN server. Set your own servers with `VITE_HM_ICE`, a JSON list as in `RTCPeerConnection`.
 
 ## Play with friends on one Wi-Fi
 
@@ -88,7 +99,7 @@ For trying things out, open the message window in a match and use its cheat page
 | `src/blocks` | The buildings and scenery, made from shapes by code |
 | `src/view` | Drawing: land, water, weather, buildings, troops |
 | `src/ui`, `src/audio`, `src/net` | Buttons and menus, music and sound, the network |
-| `server` | The LAN party |
+| `server` | The LAN party, and the meeting place for friends on the internet |
 | `public` | Pictures, bodies, sounds |
 | `tools` | The scripts that made the art, the music and the voices |
 

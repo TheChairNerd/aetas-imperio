@@ -1,0 +1,110 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  aetas-imperio-match - where friends on the internet find each other (server/meet.js). One Lambda (Node 22, arm64) behind an API Gateway
+  WebSocket API, and one DynamoDB table with open tables and connections, which expire after six hours. No accounts, no names, nothing is kept.
+  The matches and the voices run between the browsers; only devices that cannot reach each other send their messages through here.
+  Idle cost is about zero.
+
+Parameters:
+  CodeBucket: { Type: String, Description: Private bucket holding the Lambda zip }
+  CodeKey: { Type: String, Description: Key of the zip }
+  AllowedOrigins: { Type: String, Description: 'Comma separated sites that may open a socket' }
+  RatePerSecond: { Type: Number, Default: 150, Description: Whole-API message throttle (a runaway-bill valve) }
+  MaxConcurrency: { Type: Number, Default: 20, Description: Most copies of the Lambda that may run at once (the second valve) }
+
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: aetas-imperio-match
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: pk, AttributeType: S }, { AttributeName: sk, AttributeType: S }]
+      KeySchema: [{ AttributeName: pk, KeyType: HASH }, { AttributeName: sk, KeyType: RANGE }]
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: aetas-imperio-match-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: sts:AssumeRole }]
+      Policies:
+        - PolicyName: aetas-imperio-match
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem]
+                Resource: !GetAtt Table.Arn
+              - Effect: Allow                                       # send to the sockets of this API only
+                Action: execute-api:ManageConnections
+                Resource: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*'
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/aetas-imperio-match:*'
+
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: /aws/lambda/aetas-imperio-match, RetentionInDays: 7 }
+
+  Function:
+    Type: AWS::Lambda::Function
+    DependsOn: Logs
+    Properties:
+      FunctionName: aetas-imperio-match
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: server/aws/index.handler
+      MemorySize: 256
+      Timeout: 15
+      ReservedConcurrentExecutions: !Ref MaxConcurrency
+      Role: !GetAtt Role.Arn
+      Code: { S3Bucket: !Ref CodeBucket, S3Key: !Ref CodeKey }
+      Environment:
+        Variables: { TABLE: !Ref Table, ALLOWED_ORIGINS: !Ref AllowedOrigins }
+
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties: { Name: aetas-imperio-match, ProtocolType: WEBSOCKET, RouteSelectionExpression: $request.body.t }
+
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub 'arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Function.Arn}/invocations'
+
+  ConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: { ApiId: !Ref Api, RouteKey: $connect, Target: !Sub 'integrations/${Integration}' }
+  DisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: { ApiId: !Ref Api, RouteKey: $disconnect, Target: !Sub 'integrations/${Integration}' }
+  DefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: { ApiId: !Ref Api, RouteKey: $default, Target: !Sub 'integrations/${Integration}' }
+
+  Deployment:
+    Type: AWS::ApiGatewayV2::Deployment
+    DependsOn: [ConnectRoute, DisconnectRoute, DefaultRoute]
+    Properties: { ApiId: !Ref Api }
+
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: prod
+      DeploymentId: !Ref Deployment
+      DefaultRouteSettings: { ThrottlingRateLimit: !Ref RatePerSecond, ThrottlingBurstLimit: !Ref RatePerSecond }
+
+  Permission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Function
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*'
+
+Outputs:
+  WsUrl: { Value: !Sub 'wss://${Api}.execute-api.${AWS::Region}.amazonaws.com/${Stage}' }

@@ -66,7 +66,7 @@ and fish with a brush, sets buildings, people, animals and relics for any side, 
 | `src/sim` | The match itself. No three.js, no DOM, no clock, no `Math.random`, no `Math.sin`: only + - * / and square root, which give the same bits on every device. 20 steps a second. |
 | `src/view` | Draws the match. Reads the simulation, never writes to it. three.js WebGPURenderer, which falls back to WebGL2. |
 | `src/ui` | Touch, mouse, buttons. Turns gestures into commands. |
-| `src/net`, `server` | Lockstep: the LAN server collects commands and hands everyone the same numbered turn. A player who drops out gets the list of turns and catches up. |
+| `src/net`, `server` | Lockstep: the LAN server collects commands and hands everyone the same numbered turn. A player who drops out gets the list of turns and catches up. On the internet the same referee runs in the browser of the player who keeps the table (`src/net/online.js`); the others hold one WebRTC line to it, or go through the meeting place (`server/meet.js`) when that fails. If the keeper goes away, another device takes over with its own list of turns. Devices with other rules (`__RULES__`, a sum over `src/sim`) are turned away. |
 | `tools` | Art, models and music made on the local GPU. |
 
 ## How the pictures are made

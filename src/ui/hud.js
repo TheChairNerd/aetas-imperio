@@ -186,6 +186,7 @@ export function createHud({ root, S, me, view, g, pictures, sound, link = {} }) 
         case 'govern': if (!S.ents.length) break; if (e.p === me) { say(e.calm ? `Your government: ${lineName(e.line, P.charter)}` : `The revolution has won: ${lineName(e.line, P.charter)}`, { good: true, ic: 'scales' }); sound?.ui('set'); } else if (S.players[e.p].charter > 5) say(`${nm(e.p)} chose ${lineName(e.line, S.players[e.p].charter)}`, { ic: 'scales', ms: 3500 }); break;
         case 'revolt': say(e.p === me ? `Revolution! ${lineName(e.line, P.charter)} takes over in 45 seconds` : `Revolution in the realm of ${nm(e.p)}`, { ic: 'scales', bad: e.p === me }); if (e.p === me) sound?.ui('bell'); break;
         case 'forsaken': if (e.p === me) say(P.line === 'co' ? 'No villagers left to keep the doors shut' : 'No villagers left to keep the ships in the air', { bad: true, ic: 'folk' }); break;
+        case 'noway': if (e.p === me) say('Nobody can reach the building site', { bad: true, at, ic: 'folk' }); break;
         case 'noroom': if (e.p === me) say('No room to land there', { bad: true, at, ic: 'land' }); break;
         case 'armed': if (e.p === me) { say('The missile is ready', { good: true, at, ic: 'nuke' }); sound?.ui('grand'); } break;
         case 'launch': say(e.p === me ? 'Your missile is on its way' : `${nm(e.p)} ${has(e.p)} launched a missile!`, { bad: true, at, ic: 'nuke', ms: 9000 }); break;

@@ -29,7 +29,7 @@ def dress(o):
         em = t.nodes.new('ShaderNodeEmission'); cc = t.nodes.new('ShaderNodeCombineColor'); c, me = src('Base Color'), src('Metallic'); flat = tuple(b.inputs['Base Color'].default_value); white = t.nodes.new('ShaderNodeBsdfDiffuse'); white.inputs[0].default_value = (0.75, 0.75, 0.75, 1); nrm = src('Normal')
         if me: t.links.new(me, cc.inputs[1])
         else: cc.inputs[1].default_value = b.inputs['Metallic'].default_value * (0 if c else 1)
-        cc.inputs[0].default_value = float(m.name.startswith('team-'))
+        cc.inputs[0].default_value = float(m.name.startswith('team-')); cc.inputs[2].default_value = float(m.name.startswith('glow-'))
         if nrm: t.links.new(nrm, white.inputs['Normal'])
         if c and c.node.type == 'TEX_IMAGE': c.node.interpolation = 'Linear'
         R.append((t, em, cc, white, out, c, flat))

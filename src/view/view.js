@@ -7,7 +7,7 @@ import { sheaf, boulder, rockMaterial } from './green.js';
 import { createHouses, bringAge, exists, setsOf } from './houses.js';
 import { createBlocks } from './blocks.js';
 import { createScenery } from './scenery.js';
-import { createTown, footing } from './town.js';
+import { createTown } from './town.js';
 import { createTroops, POSE, shoots, lookOf } from './troops.js';
 import { createEffects } from './effects.js';
 import { createAtom } from './atom.js';
@@ -68,7 +68,7 @@ export function createView(stage, S, me, { all = false, edit = false, old = fals
   const covered = (r) => { for (let y = r.ty; y < r.ty + r.size; y++) for (let x = r.tx; x < r.tx + r.size; x++) if (S.at[y * N + x]) return true; return false; };
   const drop = (id) => { const b = built.get(id); if (!b) return; scene.remove(b.mesh); if (b.frame) scene.remove(b.frame); fx.fires.delete(id); built.delete(id); };
 
-  const scenery = createScenery({ scene, S, C, Q, land, blocks, me, off: old }), { redo } = land; land.redo = (...r) => { redo.apply(land, r); scenery.redo(); };
+  const scenery = createScenery({ scene, S, C, Q, land, blocks, me, off: old }), { redo } = land; land.redo = (...r) => { redo.apply(land, r); scenery.redo(); }; if (!old) land.whenShaped(() => town.resettle());
   const town = createTown({ scene, S, C, Q, land, blocks, fx, built, me, along: scenery.street }), show = old ? house : town.show, away = old ? drop : town.drop, atom = createAtom({ scene, stage, S, C, Q, land, blocks, fx, eye, seen });
 
   // The Long Fire: a great fire in a ring of stones in the middle of the land.
@@ -89,7 +89,7 @@ export function createView(stage, S, me, { all = false, edit = false, old = fals
       // A wall that is still a wish already follows its neighbours, the wished ones and the real ones.
       const wish = D.wall ? new Set(spots.filter((q) => q[2]).map((q) => q[1] * N + q[0])) : null, stands = (x, y) => wish.has(y * N + x) || town.joins(x, y), as = ([x, y]) => (D.wall ? town.links(p.type, x, y, stands) : 0);
       spots.forEach((q, i) => { const m = as(q); if (ghost.list[i]?.userData.as === p.type + m) return; ghost.list[i]?.userData.drop(); scene.add(ghost.list[i] = town.ghost(p.type, m)); });
-      ghost.list.forEach((g, i) => { g.visible = i < spots.length; if (!g.visible) return; const [x, y, ok] = spots[i], s = BUILDINGS[p.type].size; g.position.set(x + s / 2, footing(p.type) ?? land.heightAt(x + s / 2, y + s / 2) + 0.05, y + s / 2); if (D.shore) g.rotation.y = town.facing(p.type, x, y, s); g.userData.say(ok ? 1 : 2); });
+      ghost.list.forEach((g, i) => { g.visible = i < spots.length; if (!g.visible) return; const [x, y, ok] = spots[i], s = BUILDINGS[p.type].size; g.position.set(x + s / 2, town.floor(p.type, x, y), y + s / 2); if (D.shore) g.rotation.y = town.facing(p.type, x, y, s); g.userData.say(ok ? 1 : 2); });
     },
     /** What happened in the last step. */
     news(events) {
