@@ -5,6 +5,8 @@ import { allowed, canPay, costOf, canPlace, nearestNode, gap, foes, ownUnit, sol
 import { reign, safe } from './state.js';
 import { K } from './map.js';
 import { bank } from './credit.js';
+import { happen } from './own.js';
+import { tools } from './script.js';
 import { RAIL, route, partners, joined } from './rail.js';
 import { suit, clever } from './temper.js';
 import { plan, plain, strive, station, quarry } from './drive.js';
@@ -13,7 +15,7 @@ const SPLIT = { 1: [0.62, 0.38, 0, 0], 2: [0.46, 0.27, 0.05, 0.22], 3: [0.38, 0.
 const KIND = [K.BERRY, K.TREE, K.STONE, K.SILVER], DROP = ['granary', 'sawpit', 'delving', 'delving'];
 
 export function think(S, P, give) {
-  const L0 = suit(P.ai, P.temper), T = L0.T, M = (P.mind ||= { beat: 0, wave: 0, target: L0.army, taste: S.rng.int(3) }); T.taste !== undefined && (M.taste = T.taste); if (M.beat++ % L0.every) return; const D = S.own && !plain(S.rule.own) ? plan(S, P, M, L0) : null, L = D ? D.L : L0; /* a game type of somebody's own has goals of its own */ if (D && !M.wave) M.target = L.army; bank(S, P, give);
+  const L0 = suit(P.ai, P.temper), T = L0.T, M = (P.mind ||= { beat: 0, wave: 0, target: L0.army, taste: S.rng.int(3) }); T.taste !== undefined && (M.taste = T.taste); if (M.beat++ % L0.every) return; const D = S.own && !plain(S.rule.own) ? plan(S, P, M, L0) : null, L = D ? D.L : L0; /* a game type of somebody's own has goals of its own */ if (D && !M.wave) M.target = L.army; bank(S, P, give); happen(S, tools, 'think', P.id);
   const mine = S.ents.filter((e) => e.p === P.id && e.hp > 0), folk = mine.filter((e) => e.cls === 'folk' && !e.in), army = mine.filter((e) => soldier(e) && !e.sea && !e.in && e !== S.byId.get(M.scout)), fleet = mine.filter((e) => e.sea && soldier(e)), towns = mine.filter((e) => !e.unit), has = (t) => towns.filter((b) => b.type === t && b.done), any = (t) => towns.filter((b) => b.type === t), hall = has('hall')[0], home = hall || towns[0] || folk[0] || (D && (army[0] || mine.find((e) => e.cls !== 'beast'))); if (!home) return;
   // Without a home the first thing is a Town Center, where the goods are and nobody else has settled.
   if (S.wander && !any('hall').length && folk.length) { if (canPay(P, costOf(S, P.id, 'hall'))) { const spot = S.starts.filter((s) => !S.ents.some((e) => e.type === 'hall' && e.p !== P.id && Math.abs(e.x - s.x) + Math.abs(e.y - s.y) < 14)).sort((a, b) => (a.x - folk[0].x) ** 2 + (a.y - folk[0].y) ** 2 - (b.x - folk[0].x) ** 2 - (b.y - folk[0].y) ** 2)[0] || folk[0], at = site(S, P.id, 'hall', spot.x, spot.y); if (at && give({ k: 'build', ids: folk.map((u) => u.id), type: 'hall', x: at[0], y: at[1] })) return; } }
@@ -141,7 +143,7 @@ function railway(S, P, give, market, folk, towns) {
   const way = route(S, P.id, market, to), miss = way?.filter((q) => !q.has); if (!miss?.length || miss.length > RAIL.most) return; const [w, , g] = [1, 2, 3].map((r) => miss.reduce((a, q) => a + costOf(S, P.id, q.type)[r], 0)); if (P.res[1] < w + 150 || P.res[3] < g + 50) return; give({ k: 'build', type: 'rail', ids: us, line: miss.map((q) => [q.x, q.y]) });
 }
 /** The nearest free ground, with a path left around it. */
-function site(S, p, type, x, y, room = 1) {
+export function site(S, p, type, x, y, room = 1) {
   const n = BUILDINGS[type].size, cx = Math.round(x - n / 2), cy = Math.round(y - n / 2);
   for (let r = 1; r < 20; r++) { const from = S.rng.int(8 * r); let k = 0, best = null; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; k++; if (!canPlace(S, p, type, cx + i, cy + j)) continue; let ok = true; if (room) for (let b = -1; b <= n && ok; b++) for (let a = -1; a <= n; a++) { const q = (cy + j + b) * S.N + cx + i + a; if (S.at[q] || S.nodeK[q]) { ok = false; break; } } if (ok && (!best || k >= from)) { best = [cx + i, cy + j]; if (k >= from) return best; } } if (best) return best; } return null;
 }

@@ -3,6 +3,9 @@
 import { GOODS, SEASONS, LIMITS, GROUPS, WHO, MEASURES, SIGNS, FORS, TRIGGERS, KEYS, TRADES, SPOTS, ACTIONS, USUAL, LOOKS, AIMS } from '../sim/own.js';
 import { UNITS, BUILDINGS, TECHS, CHARTERS } from '../sim/data.js';
 import { ICONS } from '../ui/dom.js';
+import { LIB, BLOCKS, HAPPENS, HOOKS, STATE } from '../sim/library.js';
+import { BASIC, SPACE } from '../sim/nodes.js';
+import { MOST } from '../sim/script.js';
 import three from '../../rules/types/three-hills.json' with { type: 'json' };
 import night from '../../rules/types/long-night.json' with { type: 'json' };
 
@@ -17,11 +20,130 @@ export function ids(what = 'all') {
   if (one('units')) out.push('### Units', table(['Id', 'Name', 'From age', 'Price', 'Health', 'Attack', 'Range'], by(UNITS, (d) => !d.hero && !d.ownOf).map(([k, d]) => [code(k), d.name, age(d), pay(d.cost), d.hp, d.atk || '', d.range || ''])), 'The special unit of each people is `unique`: every player gets their own.', `Heroes: ${by(UNITS, (d) => d.hero).map(([k, d]) => `${code(k)} ${d.name}`).join(', ')}.`);
   if (one('buildings')) out.push('### Buildings', table(['Id', 'Name', 'From age', 'Price', 'Health'], by(BUILDINGS, (d) => !d.track).map(([k, d]) => [code(k), d.name, age(d), pay(d.cost), d.hp]))); if (one('studies')) out.push('### Studies', table(['Id', 'Name', 'From age', 'What it does'], by(TECHS).map(([k, d]) => [code(k), d.name, age(d), d.note || '']))); return out.join('\n\n');
 }
+// ── programs ────────────────────────────────────────────────────────────────────────────────────
+/** What the functions of a program take and give, in words. */
+const TYPES = { player: 'a player, such as `me`', anyone: 'a player, or -1: the open market', who: `a player, a list of players, or a word of 6 like \`"enemies"\``, number: 'a number', secs: `seconds, 1 to ${LIMITS.secs}`, yesno: '`true` or `false`', text: 'a text, or `words("…", "…")`', value: 'anything', list: 'a list', f: 'what is done with each one: `one => one * 2`', one: 'one unit or building, as `unitsOf()` gives it', 'units#': 'a list of units, or one', unit: 'one unit id', units: 'a unit id, a group, or a list of them', house: 'one building id', houses: 'a building id, a group, or a list', things: 'units or buildings: id, group or list', tech: 'one study', techs: 'a study, or a list', any: 'units, buildings, studies, groups', good: '`"food"`, `"wood"`, `"stone"` or `"gold"`', goodall: 'a good, or `"all"`', at: '`"home"`, `"place:id"`, another word of 6, or `{ x, y }`', place: 'the id of a place', counter: 'the id of a counter', button: 'the id of a button', boost: '`"economy"`, or units and buildings', boostkey: 'a key of 9', season: SEASONS.map((s) => `\`"${s}"\``).join(', '), mood: '`"good"` or `"bad"`', bomb: '`"thermo"` or `"nuke"`', state: STATE.map((s) => `\`"${s}"\``).join(', '), news: '`"paid"`, `"late"` or `"settled"`', loan: 'a loan, see `loans()`', offer: 'an offer, see `offers()`', record: 'a record: `{ x, y }`', for: '`"player"`, `"side"` or `"match"`' };
+const PLAIN = { units: 'units', 'units#': 'units', list: 'list' }, usual = (d) => (d === null ? 'null' : typeof d === 'string' ? (d === 'me' ? 'me' : `"${d}"`) : String(d)), called = (d) => `${d.name}(${d.in.map((p) => `${p.k}: ${p.t.replace('#', '')}${p.d === undefined ? '' : ` = ${usual(p.d)}`}`).join(', ')})${d.out ? ` → ${PLAIN[d.out] || d.out}` : ''}`, said = (d) => `${d.title}${/[?.]$/.test(d.title) ? '' : '.'}${d.note ? ' ' + d.note : ''}`;
+const SORTS = { match: 'The match and its players', goods: 'Goods', units: 'Units and buildings', places: 'Places and counters', loans: 'Loans', computer: 'What computer players do', screen: 'On the screen', number: 'Numbers', list: 'Lists' };
+/** The tables of everything a program can call. what: events, steps, hooks, one group of functions, or all. */
+export function functions(what = 'all') {
+  const out = [], one = (k) => what === 'all' || what === k, by = {}; for (const d of Object.values(LIB)) (by[d.group] ||= []).push(d);
+  if (one('events')) out.push('### Events', table(['on', 'When', 'It knows', 'Settings'], Object.values(HAPPENS).map((d) => [code(d.name), said(d), codes(d.gives.filter((g) => g !== 'me' || !d.whole)), codes([...(d.if ? ['if'] : []), ...Object.entries(d.set).filter(([k]) => !['once', 'wait'].includes(k)).map(([k, t]) => `${k}: ${t}`)])])));
+  if (one('steps')) out.push('### Later', table(['Call', 'What it does'], Object.values(BLOCKS).map((d) => [code(called(d) + (d.as ? ' as n { … }' : ' { … }')), said(d)]))); if (one('hooks')) out.push('### Functions the game asks for', table(['Write', 'What it is for'], Object.entries(HOOKS).map(([k, [ins, note]]) => [code(`function ${k}(${ins.join(', ')})`), note])));
+  for (const [g, l] of Object.entries(by)) if (one(g)) out.push(`### ${SORTS[g] || g}`, table(['Call', 'What it does'], l.map((d) => [code(called(d)), said(d)]))); if (what === 'all') out.push('### What the words behind the colons mean\n\nA `?` behind one of them: it may be left out.', table(['Type', 'What it is'], Object.entries(TYPES).map(([k, t]) => [code(k.replace('#', '')), t]).filter(([k], i, l) => l.findIndex((q) => q[0] === k) === i))); return out.join('\n\n');
+}
+export const FUNCTION_SORTS = ['all', 'events', 'steps', 'hooks', ...new Set(Object.values(LIB).map((d) => d.group))];
+/** The example of the chapter, as code. */
+export const BANK = String.raw`// What the money of a player brings in one minute
+function gain(p) {
+  return floor(saved[p] * percent / 100);
+}
+
+// Shows everybody their own bank book
+function book(p) {
+  panel(p, words("Bank", "Banco"), [
+    line(words("Saved: ", "Guardado: ") + saved[p] + " / 3000"),
+    line(words("Put in 100 gold", "Meter 100 de oro"), words("Save", "Guardar"), 100)
+  ]);
+}
+
+on start {
+  book(me);
+}
+
+// A line of the window is used: value is what that line carries
+on row {
+  if (goods("gold", me) < value) {
+    say(words("Not enough gold", "Falta oro"), me, "bad");
+    return;
+  }
+  give(me, 0, 0, 0, -value);
+  saved[me] += value;
+  book(me);
+}
+
+on every(secs: 60) {
+  saved[me] += gain(me);
+  book(me);
+}
+
+// Computer players save what they can spare
+on think {
+  if (goods("gold", me) > 400) {
+    give(me, 0, 0, 0, -200);
+    saved[me] += 200;
+  }
+}
+
+on wins(if: saved[me] >= 3000, how: words("with the bank", "con el banco")) {
+}
+`;
+const programs = (short) => `## 15. A program: nodes or code
+
+What the rules above cannot say, a program can: interest, auctions, taxes, bargains, quests, computer players with a mind of their own. A type may have both, or be made of a program alone.
+
+A program is written as **nodes** that are joined with wires, or as **code**. Both are the same: every node is a function, every sheet of nodes can be turned into code and back, and in the match both run as one program. For an AI, code is the easier way; on the page one touch turns it into nodes, and so does the tool \`turn_code\`.
+
+\`\`\`
+"code": {
+  "vars": [{ "id": "saved", "of": "player", "start": 0 }, { "id": "percent", "start": 5 }],
+  "sheets": [{ "id": "bank", "name": { "en": "Bank", "es": "Banco" }, "text": "on start {\\n  …\\n}" }]
+}
+\`\`\`
+
+- \`vars\`: what the program remembers. With \`"of": "player"\` every player has one of their own: \`saved[me]\`. \`start\` is a number, a text, true, false, a list or a record. At most ${SPACE.vars}.
+- \`sheets\`: at most ${SPACE.sheets}, in any order; a function of one sheet can be called from all others. With \`text\` a sheet is code, with \`nodes\` and \`wires\` it is a graph.
+- A note above an event or a function (a line with \`//\`) is shown to people: as the note of its node, and in the plain words of the type. Write one.
+
+A whole program, “The Bank”, for the two variables above:
+
+\`\`\`
+${BANK}\`\`\`
+
+### The language
+
+It looks like JavaScript, and is much smaller.
+
+- A sheet holds events, \`on kill(of: "cavalry", wait: 10) { … }\`, and functions, \`function gain(p) { return … ; }\`. Nothing else stands outside of them.
+- Inside: \`let a = …;\` · \`if (…) { … } else { … }\` · \`for (const one of list) { … }\` · \`while (…) { … }\` · \`return\`, \`break\`, \`continue\` · \`a = …\`, \`+=\`, \`-=\`, \`*=\`, \`/=\`, \`++\`, \`--\` · calls. Braces are always needed.
+- Values: numbers, texts in quotation marks, \`true\`, \`false\`, \`null\`, lists \`[1, 2]\`, records \`{ x: 1, y: 2 }\`. \`list[0]\`, \`record.x\`. \`+ - * / %\`, \`== != < <= > >=\`, \`&& || ! ??\`, \`a ? b : c\`.
+- Instead of the methods of lists there are functions: \`keep(list, one => one > 3)\`, \`sum(list, one => one.owed)\`, \`sort\`, \`best\`, \`change\`, \`push\`, \`size\`.
+- \`me\` is the player an event is about. A player is a number. \`nameOf(p)\` gives the name.
+- An event runs once for every player who is still there. With \`for: "match"\` it runs once for all and knows no \`me\`, with \`for: "side"\` once for each side. Every event takes \`once: true\`, \`wait: seconds\` and \`if: condition\`.
+- \`words("English", "Español")\` is a text that everybody reads in their own language. It can be put together with others: \`words("Saved: ", "Guardado: ") + 12\`.
+- What stands in the \`{ }\` of \`wait\`, \`ask\` and \`askNumber\` happens later; it still knows the values from before. The lines behind it run at once.
+- Counters, places and buttons of the document are used by their id: \`add("glory", 1)\`, \`holds("hill")\`, \`on button(of: "riders") { … }\`. A button may leave out \`do\` when the program has such an event.
+- There is no way out of the match: no pages, no files, no clock but \`time()\`, no chance but \`random\`, \`chance\` and \`pick\`. Everybody’s device works out the same.
+- One run takes at most ${MOST.steps} steps, a list holds ${MOST.list} things. Whatever goes beyond that is stopped and reported; the match goes on.
+
+### Loans as a program
+
+\`"economy": { "credit": true }\` switches on the loans as the game has them. \`"economy": { "credit": "code" }\` leaves all decisions to the program: the game keeps the books and shows the Economy window, and the program says what interest costs (\`interest\`), what is due (\`payment\`), collects it (\`on payday\`), rates the realms (\`on books\`), and decides what computer players lend and borrow (\`on think\`, \`on offer\`). “Boom and Bust” (\`boom-and-bust\`) is made that way, in nodes: take it as the pattern.
+
+### Nodes in the document
+
+\`\`\`
+{ "id": "main", "name": "Main",
+  "nodes": [
+    { "id": "a", "do": "on kill", "set": { "of": "cavalry" }, "x": 0, "y": 0, "note": "Whoever kills a rider gets a reward" },
+    { "id": "b", "do": "give", "set": { "gold": 20 }, "x": 300, "y": 0 }
+  ],
+  "wires": [["a", "next", "b", "run"], ["a", "me", "b", "who"]] }
+\`\`\`
+
+- \`do\`: \`on …\` an event, \`function\` a function of your own (\`set.name\`, \`set.in\`: a list of names), the name of any function, or a part of the language: ${codes(Object.keys(BASIC).filter((k) => k !== 'function'))}.
+- \`set\`: what stands in the fields, by the names of the function’s values. \`{ "fx": "price * 2" }\` is a formula. A node \`=\` has its formula in \`fx\`, \`:=\` changes \`to\`, \`{}\` holds lines of \`code\`.
+- \`wires\`: \`[from, port, to, port]\`. White ones lead to the port \`run\` and say what happens next: from \`next\`, or from \`yes\`, \`no\`, \`do\`, \`later\`. All others carry a value, from \`value\` or from what an event knows, into a field.
+- At most ${SPACE.nodes} nodes in all. Faults name their node: \`code/main/b\`, or their line: \`code/bank#12\`.
+
+${short ? 'Everything a program can call, and all events: ask with the tool `list_functions`.' : functions()}
+
+`;
 /** The whole manual, in English: AIs read it best that way. short: without the long tables of ids. */
 export function manual({ short = false } = {}) {
   return `# Aetas Imperio: how to make a game type
 
-A game type is one JSON document. It says what players begin with, what is different from an ordinary match, what happens during it, how it is won and lost, what is on the screen for it, and what the computer players go for. The game reads the document and plays it. There is no code in it, and nothing in it can do harm to anybody's device.
+A game type is one JSON document. It says what players begin with, what is different from an ordinary match, what happens during it, how it is won and lost, what is on the screen for it, and what the computer players go for. The game reads the document and plays it. For most ideas that is enough, without a line of code; whoever wants more puts a program into it, as nodes or as code (15). Nothing in a type can do harm to anybody's device.
 
 Aetas Imperio is a real-time strategy game: every player has villagers who gather food, wood, stone and gold, raises buildings, trains soldiers, and goes through eight ages. A match is for 1 to 16 players on sides (teams). Everything not mentioned in the document stays as in an ordinary match.
 
@@ -51,9 +173,9 @@ Aetas Imperio is a real-time strategy game: every player has villagers who gathe
 
 ${table(['Part', 'What it is'], [
     ['`v`', 'Always 1.'], ['`id`', 'Small letters, digits and hyphens, at most 32.'], ['`name`', 'At most 40 letters.'], ['`note`', 'One or two sentences for the list, at most 400 letters.'], ['`by`', 'Who made it, at most 24 letters.'], ['`icon`', 'A sign, see 12.'], ['`colour`', 'Like `#d9a22e`.'],
-    ['`start`', 'The beginning, see 4.'], ['`economy`', 'How fast work goes, see 9. `credit: true` brings loans, interest and debts.'], ['`bans`', 'A list of units, buildings, studies or groups nobody has.'], ['`changes`', 'Stronger, weaker, cheaper, see 9.'], ['`places`', `Places on the land, see 7. At most ${LIMITS.places}.`], ['`counters`', `What is counted, see 8. At most ${LIMITS.counters}.`], ['`rules`', `What happens, see 10. At most ${LIMITS.rules}.`],
+    ['`start`', 'The beginning, see 4.'], ['`economy`', 'How fast work goes, see 9. `credit: true` brings loans, interest and debts; `credit: "code"` leaves them to the program, see 15.'], ['`bans`', 'A list of units, buildings, studies or groups nobody has.'], ['`changes`', 'Stronger, weaker, cheaper, see 9.'], ['`places`', `Places on the land, see 7. At most ${LIMITS.places}.`], ['`counters`', `What is counted, see 8. At most ${LIMITS.counters}.`], ['`rules`', `What happens, see 10. At most ${LIMITS.rules}.`],
     ['`usual`', 'Which of the usual ways to win and lose stay, see 11. Without it: `halls`, `wonder` and `relics`.'], ['`win`, `lose`', `Lists of \`{ "if": [conditions], "how": text }\`. All conditions of one entry have to be true; any entry is enough. They are asked for every player once a second: a player who fulfils \`win\` wins with their whole side, a player who fulfils \`lose\` is out. At most ${LIMITS.ends} each.`],
-    ['`end`', '`{ "at": seconds, "by": measure, "low": true, "how": text }`: when time is up, the side with the most (with `low`, the least) wins. `by` is a measure like `{ "what": "score" }`, or just the id of a counter.'], ['`screen`', '`goal`: the sentence shown at the beginning, at most 200 letters. `buttons`: see 13.'], ['`ai`', 'What the computer players do, see 14. Without it they work it out from the rules.'],
+    ['`end`', '`{ "at": seconds, "by": measure, "low": true, "how": text }`: when time is up, the side with the most (with `low`, the least) wins. `by` is a measure like `{ "what": "score" }`, or just the id of a counter.'], ['`screen`', '`goal`: the sentence shown at the beginning, at most 200 letters. `buttons`: see 13.'], ['`ai`', 'What the computer players do, see 14. Without it they work it out from the rules.'], ['`code`', 'A program, as nodes or as code, see 15.'],
   ])}
 
 At most ${LIMITS.bytes} letters in all. What is not known is left out with a remark; what is wrong is reported with its place, like \`rules[2].do[0].n\`.
@@ -160,7 +282,7 @@ ${table(['do', 'What they do', 'Takes'], Object.entries(AIMS).map(([k, d]) => [c
 - When \`goals\` is given, they no longer work anything out themselves: name everything they need.
 - \`style\`: \`folk\` how many villagers (1 is usual, 0 to 4), \`army\` how many soldiers (0.1 to 6), \`calm\` no attack before so many seconds.
 
-## 15. What often goes wrong
+${programs(short)}## 16. What often goes wrong
 
 - A bar or a \`goal\` alone does not win. Add \`win\` with the same number.
 - A counter nobody changes. Every counter needs \`pace\`, or a rule with \`add\` or \`set\`.
@@ -168,11 +290,12 @@ ${table(['do', 'What they do', 'Takes'], Object.entries(AIMS).map(([k, d]) => [c
 - Too long. A match people like lasts 15 to 40 minutes. A point a second for one of three places makes about 900 points in 20 minutes.
 - Too much at once. Two mechanics that work together are better than six.
 - The names on the screen and the ids are different things: in rules always write the id. The game also understands the English names of units, buildings and studies.
+- A program that computer players do not understand. They know what a rule or a button does, also when it is written as code, but not what a new idea is good for: tell them with \`on think\`, or with \`goals\`.
 - A horde that comes too early: before the fourth minute nobody has soldiers.
 
-${short ? 'The ids of units, buildings, studies and groups: ask with the tool `list_ids`.' : `## 16. All ids\n\n${ids()}`}
+${short ? 'The ids of units, buildings, studies and groups: ask with the tool `list_ids`.' : `## 17. All ids\n\n${ids()}`}
 
-## 17. Two whole examples
+## 18. Two whole examples
 
 Three hills bring points:
 

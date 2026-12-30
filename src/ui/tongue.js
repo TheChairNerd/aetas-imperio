@@ -51,8 +51,8 @@ export function tr(s) { if (!words || typeof s !== 'string') return s; let q = c
 
 // ── the page ──
 const was = new WeakMap(), wasOf = new WeakMap();      // what stood there in English
-function text(n) { const q = was.get(n); if (q && q[1] === n.data) return; const v = n.data, o = tr(v); was.set(n, [v, o]); if (o !== v) n.data = o; }
-function attr(e, k) { const v = e.getAttribute(k); if (!v) return; let l = wasOf.get(e); if (!l) wasOf.set(e, l = {}); if (l[k] && l[k][1] === v) return; const o = tr(v); l[k] = [v, o]; if (o !== v) e.setAttribute(k, o); }
+function text(n) { const q = was.get(n); if (q && q[1] === n.data) return; const v = n.data; let o = tr(v); if (o !== v && n.parentElement?.closest('[data-own]')) o = v; /* what somebody has written themselves, and code, stays as it is */ was.set(n, [v, o]); if (o !== v) n.data = o; }
+function attr(e, k) { const v = e.getAttribute(k); if (!v) return; let l = wasOf.get(e); if (!l) wasOf.set(e, l = {}); if (l[k] && l[k][1] === v) return; let o = tr(v); if (o !== v && e.closest('[data-own]')) o = v; l[k] = [v, o]; if (o !== v) e.setAttribute(k, o); }
 function all(root, f, g) { if (root.nodeType === 3) { f(root); return; } if (root.nodeType !== 1) return; const w = document.createTreeWalker(root, 5); for (let n = root; n; n = w.nextNode()) { if (n.nodeType === 3) f(n); else for (const k of ATTRS) if (n.hasAttribute(k)) g(n, k); } }
 function watch(l) { for (const m of l) { if (m.type === 'childList') for (const n of m.addedNodes) all(n, text, attr); else if (m.type === 'characterData') text(m.target); else attr(m.target, m.attributeName); } }
 const heard = new Set(); /** f() is called whenever another language has been chosen. */ export const onTongue = (f) => { heard.add(f); return () => heard.delete(f); };

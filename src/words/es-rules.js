@@ -185,7 +185,7 @@ Read the manual|Leer el manual
 The manual|El manual
 The guide|La guía
 How to make a game type|Cómo hacer un tipo de juego
-No code is needed. A game type is made of parts that read like sentences, and the page has a button for each of them. The example all the way through is “Three Hills”, which is ready to play.|No hace falta código. Un tipo de juego se compone de partes que se leen como frases, y la página tiene un botón para cada una. El ejemplo de principio a fin es «Tres colinas», que ya se puede jugar.
+You can do it without a line of code: a game type is made of parts that read like sentences, and the page has a button for each of them. The example all the way through is “Three Hills”, which is ready to play.|No hace falta ni una línea de código. Un tipo de juego se compone de partes que se leen como frases, y la página tiene un botón para cada una. El ejemplo de principio a fin es «Tres colinas», que ya se puede jugar.
 Open the example|Abrir el ejemplo
 Say what it is about|Di de qué trata
 Press “Begin a new one”, give it a name and one sentence: what is it about, and how does one win? If that is hard to say, the idea is not ready yet.|Pulsa «Empezar uno nuevo» y dale un nombre y una frase: ¿de qué trata y cómo se gana? Si cuesta decirlo, la idea todavía no está lista.
@@ -636,4 +636,535 @@ Once in a match, for 300 gold, a bomb falls wherever the player says.|Una vez po
 Button: hire riders|Botón: contratar jinetes
 hire riders|Contratar jinetes
 For 250 gold, four knights come at once, every minute and a half at most.|Por 250 de oro llegan enseguida cuatro caballeros, como mucho cada minuto y medio.
+For programmers: nodes and code|Para programadores: nodos y código
+“Nodes and code” is a whole workshop of its own. You join functions with wires, or you write pure code; both are the same program, and one touch turns the one into the other. Events, functions of your own, variables, questions to the players, windows, loans, the thinking of the computer players: all of it can be made there.|«Nodos y código» es un taller completo aparte. Unes funciones con cables o escribes código puro; los dos son el mismo programa, y un toque convierte lo uno en lo otro. Eventos, funciones propias, variables, preguntas a los jugadores, ventanas, préstamos, lo que piensan los jugadores de la computadora: todo se puede hacer ahí.
+A trial match runs beside it and shows on every node how often it ran and what came out. “Boom and Bust” is made of nodes: open it to see how interest, payments and the bargaining of the computer players work, and change them.|Al lado corre una partida de prueba que muestra en cada nodo cuántas veces se ejecutó y qué dio. «Auge y Quiebra» está hecho de nodos: ábrelo para ver cómo funcionan los intereses, los pagos y los tratos de los jugadores de la computadora, y cámbialos.
+Open “Boom and Bust”|Abrir «Auge y Quiebra»
+## nodes and code: the page
+First put right what is marked: only a program without faults can be turned.|Primero corrige lo que está marcado: solo se puede convertir un programa sin errores.
+Turn it into code?|¿Convertirla en código?
+Nodes that hang on nothing: {}. They are not part of the program and would be gone.|Nodos que no cuelgan de nada: {1}. No son parte del programa y se perderían.
+The papers with notes on the sheet would be gone. Notes above nodes stay, as comments.|Los papeles con notas de la hoja se perderían. Las notas sobre los nodos quedan, como comentarios.
+Turn it into code|Convertir en código
+Turn it into nodes?|¿Convertirla en nodos?
+Comments where no node stands: {}. They would be gone.|Comentarios donde no hay ningún nodo: {1}. Se perderían.
+Turn it into nodes|Convertir en nodos
+Sheet|Hoja
+Main|Principal
+This sheet|Esta hoja
+Written as code|Escrita como código
+Another sheet|Otra hoja
+Nodes and code can do exactly the same, and every sheet can be turned into the other at any time.|Los nodos y el código pueden hacer exactamente lo mismo, y cada hoja se puede convertir en lo otro cuando quieras.
+With nodes|Con nodos
+As pure code|Como código puro
+Nodes|Nodos
+Turn this sheet into code|Convertir esta hoja en código
+Turn this sheet into nodes|Convertir esta hoja en nodos
+Run it|Ejecutar
+The panel beside it|El panel de al lado
+My rules as code|Mis reglas como código
+What you have put together under “What happens”, “How it ends” and in the buttons becomes a sheet of code. It does exactly the same, and you can go on from there.|Lo que armaste en “Qué ocurre”, en “Cómo termina” y en los botones pasa a ser una hoja de código. Hace exactamente lo mismo, y puedes seguir desde ahí.
+Turn my rules into code|Convertir mis reglas en código
+Rules|Reglas
+The whole credit business of Boom and Bust: interest, payments, ratings, and how computer players lend and borrow. Change whatever you like.|Todo el negocio de los préstamos de Auge y Quiebra: intereses, pagos, calificaciones y cómo prestan y piden los jugadores de la computadora. Cambia lo que quieras.
+Put the loans in|Poner los préstamos
+Nodes and code|Nodos y código
+Here you program your game: with nodes that you join with wires, or as pure code. Both are the same program and run in the match.|Aquí programas tu juego: con nodos que unes con cables, o como código puro. Los dos son el mismo programa y corren en la partida.
+Every node is a function. White wires say what happens after what, coloured ones carry values.|Cada nodo es una función. Los cables blancos dicen qué ocurre después de qué; los de color llevan valores.
+Begin with nodes|Empezar con nodos
+A small language that looks like JavaScript, with every function of the game at hand.|Un lenguaje pequeño parecido a JavaScript, con todas las funciones del juego a mano.
+Begin with code|Empezar con código
+Everything there is|Todo lo que hay
+Everything a program can be made of|Todo aquello de lo que se puede hacer un programa
+Node|Nodo
+Farther|Más lejos
+Press + or touch the sheet twice: everything a program can be made of is there.|Usa + o toca la hoja dos veces: ahí está todo aquello de lo que se puede hacer un programa.
+The node|El nodo
+As nodes|Como nodos
+As code|Como código
+Variables|Variables
+Trial match|Partida de prueba
+How it works|Cómo funciona
+Pull a wire from one port to another, or touch first the one and then the other. Let go over the empty sheet, and everything that fits is offered.|Lleva un cable de una conexión a otra, o toca primero una y luego la otra. Suéltalo sobre la hoja vacía y se te ofrece todo lo que encaja.
+A value without a wire is written into the field. “Formula…” makes room for something like gold / 2.|Un valor sin cable se escribe en el campo. “Fórmula…” hace sitio para algo como gold / 2.
+Mouse: drag the sheet with the right button, draw a frame round several nodes, turn the wheel to come closer. Fingers: one moves the sheet, two come closer.|Ratón: arrastra la hoja con el botón derecho, dibuja un marco alrededor de varios nodos, gira la rueda para acercarte. Dedos: uno mueve la hoja, dos acercan.
+Ctrl C, V, D and Delete work as everywhere, F shows everything, Tab adds a node.|Ctrl C, V, D y Supr funcionan como en todas partes, F lo muestra todo y Tab añade un nodo.
+{} nodes|{1} nodos
+Take them away|Quitarlos
+Nothing leads here: this node never runs.|Nada lleva hasta aquí: este nodo nunca se ejecuta.
+This name is not possible or already taken.|Este nombre no es posible o ya está ocupado.
+What it takes|Lo que recibe
+Names with commas between them. Each becomes a port here, and at every node that calls the function.|Nombres separados por comas. Cada uno pasa a ser una conexión aquí y en cada nodo que llama a la función.
+Formula|Fórmula
+Every name that is not known becomes a port. Numbers, + - * / %, comparisons, && and the like, a ? b : c, and all functions that give a value.|Cada nombre que no se conoce pasa a ser una conexión. Números, + - * / %, comparaciones, && y similares, a ? b : c, y todas las funciones que dan un valor.
+What changes|Lo que cambia
+Take the wire away|Quitar el cable
+Called|Se llama
+Under this name formulas know the value, without a wire.|Con este nombre las fórmulas conocen el valor, sin cable.
+Note|Nota
+This is the program these nodes make. Touch a line to see its node.|Este es el programa que forman estos nodos. Toca una línea para ver su nodo.
+Nothing here yet.|Todavía no hay nada aquí.
+As soon as the code has no faults, its nodes stand here.|En cuanto el código no tenga errores, sus nodos aparecen aquí.
+What your program remembers through the whole match: numbers, texts, lists and records.|Lo que tu programa recuerda durante toda la partida: números, textos, listas y fichas.
+Read it|Leerla
+Change it|Cambiarla
+Add a variable|Añadir una variable
+{} times as fast|{1} veces más rápido
+One step|Un paso
+A real match of your game, without pictures. Every node and every line shows how often it ran and what came out last.|Una partida real de tu juego, sin imágenes. Cada nodo y cada línea muestra cuántas veces se ejecutó y qué dio la última vez.
+I am the first player and answer questions myself|Yo soy el primer jugador y respondo las preguntas
+The program has been changed since. Start again to try the new one.|El programa ha cambiado desde entonces. Empieza de nuevo para probar el nuevo.
+Start again|Empezar de nuevo
+The program has been stopped: it remembers too much.|Se ha detenido el programa: recuerda demasiado.
+Messages|Mensajes
+First put right what is marked.|Primero corrige lo que está marcado.
+Ctrl + Space shows what fits. Every function is explained here while you write it.|Ctrl + Espacio muestra lo que encaja. Cada función se explica aquí mientras la escribes.
+near|cerca
+ran|corrió
+These two do not fit together.|Estos dos no encajan.
+A value cannot need itself.|Un valor no puede necesitarse a sí mismo.
+Work it out with a formula|Calcularlo con una fórmula
+Formula…|Fórmula…
+A piece of paper on the sheet. What lies on it moves with it.|Un papel sobre la hoja. Lo que está encima se mueve con él.
+A note|Una nota
+Every player has one of their own|Cada jugador tiene la suya
+One for the whole match|Una para toda la partida
+Puts a new value into it|Le pone un valor nuevo
+Nothing fits.|Nada encaja.
+the helper stopped|el ayudante se detuvo
+Loans, interest and debts run by the program of this type.|Préstamos, intereses y deudas a cargo del programa de este tipo.
+Do you want to change how interest, payments and ratings work?|¿Quieres cambiar cómo funcionan los intereses, los pagos y las calificaciones?
+Take the loans apart|Desarmar los préstamos
+{} notes|{1} notas
+## nodes and code: groups and names of ports
+Debts|Deudas
+Something happens|Algo ocurre
+Steps|Pasos
+My functions|Mis funciones
+Formulas|Fórmulas
+The match and its players|La partida y sus jugadores
+Places and counters|Lugares y contadores
+What computer players do|Lo que hacen los jugadores de la computadora
+Numbers|Números
+Lists|Listas
+Functions the game asks for|Funciones que el juego pide
+how much|cuánto
+each one|cada uno
+Spanish|Español
+computer says|dice la computadora
+the other one|el otro
+due loans|préstamos que vencen
+good news|buena noticia
+bad news|mala noticia
+AAA super|AAA excelente
+A healthy|A sana
+B leveraged|B endeudada
+C crisis|C crisis
+D fiscal bomb|D bomba fiscal
+my side|mi bando
+my allies|mis aliados
+my enemies|mis enemigos
+the strongest enemy|el enemigo más fuerte
+the horde|la horda
+who|quién
+player|jugador
+which|cuál
+place|lugar
+list|lista
+value|valor
+run|ejecutar
+next|sigue
+do|hacer
+later|después
+from|de
+to|a
+where|dónde
+marches|marcha
+property|propiedad
+plus|más
+part|parte
+kind|clase
+message|mensaje
+text|texto
+mood|tono
+title|título
+lines|líneas
+button|botón
+usually|lo normal
+rating|calificación
+loan|préstamo
+offer|oferta
+interest %|interés %
+payments|pagos
+what|qué
+gives|da
+gets|recibe
+enemy|enemigo
+unit|unidad
+radius|radio
+fights|pelea
+counter|contador
+step|paso
+me|yo (me)
+pause|pausa
+paid|pagado
+late|atrasado
+settled|saldado
+## nodes and code: what can be wrong
+Nothing would happen: say what to do, or let the event “A button is used” in the code do it|No ocurriría nada: di qué hacer, o deja que lo haga en el código el evento “Se usa un botón”
+With loans run by code, somebody has to collect the payments: the event “Payments are due” is missing|Con préstamos a cargo del código, alguien tiene que cobrar: falta el evento “Vencen pagos”
+The event “{}” only happens with loans: set economy.credit|El evento “{1}” solo ocurre con préstamos: activa economy.credit
+This remark never ends: */ is missing|Este comentario no termina nunca: falta */
+“{}” is no number|“{1}” no es un número
+This text never ends: a quotation mark is missing|Este texto no termina nunca: faltan unas comillas
+“{}” means nothing here|“{1}” no significa nada aquí
+Here a text is needed|Aquí hace falta un texto
+Here “{}” is needed, not {}|Aquí hace falta “{1}”, no {2}
+Here a name is needed, not {}|Aquí hace falta un nombre, no {1}
+Too many brackets inside each other|Demasiados paréntesis unos dentro de otros
+Here the name of a field is needed|Aquí hace falta el nombre de un campo
+Here a value is needed, not {}|Aquí hace falta un valor, no {1}
+Only a variable or a field can be changed|Solo se puede cambiar una variable o un campo
+This does nothing: something has to be called or changed|Esto no hace nada: hay que llamar a algo o cambiar algo
+Here it should be over, not {}|Aquí debería terminar, no {1}
+Here the name of an event is needed|Aquí hace falta el nombre de un evento
+Here a setting is needed, for example of: "soldiers"|Aquí hace falta un ajuste, por ejemplo of: "soldiers"
+Here “on” or “function” is needed, not {}|Aquí hace falta “on” o “function”, no {1}
+“{}” is already a function of the game: another name is needed|“{1}” ya es una función del juego: hace falta otro nombre
+The function “{}” is there twice|La función “{1}” está dos veces
+“{}” is already a variable|“{1}” ya es una variable
+“{}” is given by the event and cannot be used as a name|“{1}” lo da el evento y no se puede usar como nombre
+“{}” is already a variable of this game type|“{1}” ya es una variable de este tipo de juego
+Here a number is needed, but there is nothing|Aquí hace falta un número, pero no hay nada
+Here a number is needed, not “{}”|Aquí hace falta un número, no “{1}”
+Too much at once: is there a loop that never ends?|Demasiado de una vez: ¿hay un bucle que no termina nunca?
+There is no function “{}”|No existe la función “{1}”
+“{}” takes {} values, not {}|“{1}” recibe {2} valores, no {3}
+“{}” cannot run: it has a fault|“{1}” no puede ejecutarse: tiene un error
+“{}” calls itself too often|“{1}” se llama a sí misma demasiadas veces
+“{}” takes at most {} values, not {}|“{1}” recibe como mucho {2} valores, no {3}
+This runs once for the whole match and knows no “me”: say who|Esto se ejecuta una vez para toda la partida y no conoce ningún “me”: di quién
+“{}” needs a value for “{}”|“{1}” necesita un valor para “{2}”
+“{}” is a function: it needs brackets ( )|“{1}” es una función: necesita paréntesis ( )
+There is nothing called “{}” here|Aquí no hay nada que se llame “{1}”
+There is nothing that could have a “{}”|No hay nada que pueda tener “{1}”
+“{}” has no “{}”|“{1}” no tiene “{2}”
+Only a list has something at a number|Solo una lista tiene algo en un número
+Too many fields in one record|Demasiados campos en una ficha
+This is not known here|Esto no se conoce aquí
+There is no loop to leave here|Aquí no hay ningún bucle del que salir
+“{}” is given by the event and cannot be changed|“{1}” lo da el evento y no se puede cambiar
+There is no variable “{}”|No existe la variable “{1}”
+“{}” is a variable of every player: {}[me] = …|“{1}” es una variable de cada jugador: {2}[me] = …
+This list has nothing at {}|Esta lista no tiene nada en {1}
+Only a list or a record can be changed like this|Así solo se puede cambiar una lista o una ficha
+“{}” stays what it is|“{1}” se queda como está
+“{}” is a number and stays one|“{1}” es un número y lo seguirá siendo
+Here a list is needed|Aquí hace falta una lista
+“{}” gives nothing back that could have a name|“{1}” no devuelve nada que pueda tener nombre
+There is no event “{}”|No existe el evento “{1}”
+A condition may only look, not do anything|Una condición solo puede mirar, no hacer nada
+“{}” has no setting “{}”|“{1}” no tiene el ajuste “{2}”
+“{}” has to be written down here: it cannot be worked out|“{1}” tiene que estar escrito aquí: no se puede calcular
+“{}” needs a condition: when is it to happen?|“{1}” necesita una condición: ¿cuándo debe ocurrir?
+This has become too large: keep values that are needed several times in a “Keep a value” node|Esto se ha hecho demasiado grande: guarda en un nodo “Guardar un valor” lo que haga falta varias veces
+This wire comes from a node that is not known|Este cable viene de un nodo que no se conoce
+This wire comes from “{}”, which is not there any more|Este cable viene de “{1}”, que ya no está
+Two values are called “{}” here: give one of them another name|Aquí hay dos valores que se llaman “{1}”: ponle otro nombre a uno
+This value is not known here: it comes from a node that runs later, or in another branch|Este valor no se conoce aquí: viene de un nodo que se ejecuta después, o en otra rama
+These values go round in a circle|Estos valores dan vueltas en círculo
+A white line cannot lead to a beginning|Un cable blanco no puede llevar a un comienzo
+The white line goes round in a circle: use “For each” or “As long as” for a loop|El cable blanco da vueltas en círculo: para un bucle usa “Para cada uno” o “Mientras”
+This has become too large|Esto se ha hecho demasiado grande
+“{}” cannot be a name: letters, digits and _|“{1}” no puede ser un nombre: letras, cifras y _
+The function needs a name|La función necesita un nombre
+Has to be a list|Tiene que ser una lista
+The variable “{}” is there twice|La variable “{1}” está dos veces
+“{}” is already a word of the game: another name is needed|“{1}” ya es una palabra del juego: hace falta otro nombre
+Too much code: at most {} letters|Demasiado código: como mucho {1} letras
+The node “{}” is there twice|El nodo “{1}” está dos veces
+“{}” has to take: {}|“{1}” tiene que recibir: {2}
+“{}” is asked by the game at any time: it may only look, not change anything|El juego consulta “{1}” en cualquier momento: solo puede mirar, no cambiar nada
+“{}” has to give back a number|“{1}” tiene que devolver un número
+Too much is waiting already|Ya hay demasiado esperando
+This player has too many open questions|Este jugador tiene demasiadas preguntas abiertas
+The variables hold too much: the code of this game type has been stopped|Las variables guardan demasiado: se ha detenido el código de este tipo de juego
+Here only one is possible|Aquí solo puede ir uno
+Here a unit is needed|Aquí hace falta una unidad
+Here a building is needed|Aquí hace falta un edificio
+Here a unit or a building is needed|Aquí hace falta una unidad o un edificio
+Here a study is needed|Aquí hace falta un estudio
+Here a single unit is needed|Aquí hace falta una sola unidad
+Here a single building is needed|Aquí hace falta un solo edificio
+Here a word is needed|Aquí hace falta una palabra
+Here {} is needed|Aquí hace falta {1}
+Here is nothing|Aquí no hay nada
+Here a record is needed|Aquí hace falta una ficha
+Here units are needed|Aquí hacen falta unidades
+Here one unit or building is needed|Aquí hace falta una unidad o un edificio
+Here a player is needed|Aquí hace falta un jugador
+Here a player is needed, or -1 for the open market|Aquí hace falta un jugador, o -1 para el mercado abierto
+There is no {} “{}”|No existe {1} “{2}”
+There are no loans in this game type: switch them on under “What is different”|Este tipo de juego no tiene préstamos: actívalos en “Qué es distinto”
+This list has become too long|Esta lista se ha hecho demasiado larga
+## nodes and code: the functions
+The match counts 20 steps in a second.|La partida cuenta 20 pasos por segundo.
+The year|El año
+1 for the first.|1 para el primero.
+The season|La estación
+1 spring, 2 summer, 3 autumn, 4 winter.|1 primavera, 2 verano, 3 otoño, 4 invierno.
+In seconds.|En segundos.
+The list of everybody who is still in the match.|La lista de todos los que siguen en la partida.
+A list.|Una lista.
+A list, without the player.|Una lista, sin el jugador.
+Are they enemies?|¿Son enemigos?
+No during a truce.|Durante una tregua, no.
+Is it a computer player?|¿Es un jugador de la computadora?
+The strongest enemy|El enemigo más fuerte
+Nothing when there is none.|Nada si no hay ninguno.
+Side of a player|Bando de un jugador
+A number: friends have the same one.|Un número: los amigos tienen el mismo.
+Age|Edad
+1 to 8.|De 1 a 8.
+Is a study known?|¿Se conoce un estudio?
+Relics at home|Reliquias en casa
+Players left|Jugadores que quedan
+Give an age|Dar una edad
+Without a number: one further.|Sin número: una más.
+Give a study|Dar un estudio
+Take something away|Quitar algo
+Nobody can build, train or learn it any more.|Ya nadie puede construirlo, entrenarlo ni estudiarlo.
+Allow something again|Permitir algo otra vez
+Begin or end a truce|Empezar o terminar una tregua
+Somebody has won|Alguien ha ganado
+Their whole side wins.|Gana todo su bando.
+Somebody is out|Alguien queda fuera
+Goods in store|Bienes en el almacén
+Since the beginning.|Desde el comienzo.
+Give goods|Dar bienes
+Less than nothing takes them away.|Menos que nada los quita.
+Move goods|Mover bienes
+From one player to another, as far as the first one has them. Gives back how much it was.|De un jugador a otro, hasta donde el primero tenga. Devuelve cuánto fue.
+Only finished ones.|Solo los terminados.
+Units killed|Unidades abatidas
+Buildings destroyed|Edificios destruidos
+Units and buildings lost|Unidades y edificios perdidos
+A list. Buildings too, when you ask for them.|Una lista. También edificios, si los pides.
+Units near a spot|Unidades cerca de un punto
+A list of everybody’s, up to r fields away.|Una lista con las de todos, hasta r casillas de distancia.
+Its id, for example "hewer".|Su id, por ejemplo "hewer".
+Is it one of these?|¿Es una de estas?
+0 when it is dead.|0 si está muerta.
+Where a unit is|Dónde está una unidad
+A record with x and y.|Una ficha con x e y.
+A record with x and y: the Town Center, or where they began.|Una ficha con x e y: el Centro Urbano, o donde empezó.
+Size of the land|Tamaño del mapa
+How many fields it is wide.|Cuántas casillas tiene de ancho.
+Let units appear|Hacer aparecer unidades
+march: they go for the strongest enemy.|march: van por el enemigo más fuerte.
+Let a building appear|Hacer aparecer un edificio
+It is finished at once.|Queda terminado al instante.
+Make stronger or weaker|Hacer más fuerte o más débil
+mul: times, add: more or less. secs 0: for good. of "economy" takes food, wood, stone, gold, build, study, train, villagers.|mul: por, add: más o menos. secs 0: para siempre. of "economy" acepta food, wood, stone, gold, build, study, train, villagers.
+Heal|Curar
+part: 1 is their whole health, 0.5 half of it.|part: 1 es toda su vida, 0.5 la mitad.
+Send units somewhere|Enviar unidades a un lugar
+They fight whoever stands in their way.|Pelean con quien se les cruce.
+A bomb out of the sky|Una bomba del cielo
+Places held|Lugares en su poder
+How many spots of a place the side of this player holds.|Cuántos puntos de un lugar tiene el bando de este jugador.
+A list of records with x and y.|Una lista de fichas con x e y.
+A counter|Un contador
+Add to a counter|Sumar a un contador
+Set a counter|Fijar un contador
+All loans|Todos los préstamos
+A list. A loan has from, to, n, owed, rate, left, late, next: owed, rate, left and late can be changed.|Una lista. Un préstamo tiene from, to, n, owed, rate, left, late, next: se pueden cambiar owed, rate, left y late.
+All offers|Todas las ofertas
+A list. An offer has by, from, to, n, rate, terms. from or to is -1 on the open market.|Una lista. Una oferta tiene by, from, to, n, rate, terms. from o to es -1 en el mercado abierto.
+All goods that were gathered.|Todos los bienes recolectados.
+Everything a player still owes.|Todo lo que un jugador todavía debe.
+Money lent|Dinero prestado
+Everything others still owe a player.|Todo lo que otros todavía le deben a un jugador.
+The interest of the last five deals, on average. usual: when there was none yet.|El interés medio de los últimos cinco tratos. usual: si todavía no hubo ninguno.
+Realms with which a player has a loan that is honoured.|Reinos con los que un jugador tiene un préstamo que se cumple.
+Set the payments missed|Fijar los pagos fallados
+super, solid, lever, crisis or bomb.|super, solid, lever, crisis o bomb.
+Set the state of an economy|Fijar el estado de una economía
+Everybody sees it as a rating: super AAA, solid A, lever B, crisis C, bomb D.|Todos lo ven como calificación: super AAA, solid A, lever B, crisis C, bomb D.
+Collect a payment|Cobrar un pago
+Moves gold from the debtor to the lender, as far as it goes, and gives back how much it was. What is owed stays as it is: change loan.owed yourself.|Pasa oro del deudor al prestamista, hasta donde alcance, y devuelve cuánto fue. Lo que se debe queda igual: cambia tú loan.owed.
+Report a payment|Avisar de un pago
+Both sides read about it: paid, late or settled.|Los dos lados lo leen: paid (pagado), late (atrasado) o settled (saldado).
+Offer a loan|Ofrecer un préstamo
+to -1: on the open market. The player needs a Market.|to -1: en el mercado abierto. El jugador necesita un Mercado.
+Ask for a loan|Pedir un préstamo
+Answer an offer|Responder a una oferta
+Pay a loan back|Devolver un préstamo
+All of it, when the player has the gold.|Entero, si el jugador tiene el oro.
+Train a unit|Entrenar una unidad
+In the first building that can, when the player can pay.|En el primer edificio que pueda, si el jugador puede pagar.
+Build something|Construir algo
+A villager goes there, when the player can pay.|Va un aldeano, si el jugador puede pagar.
+Learn a study|Investigar un estudio
+Attack a player|Atacar a un jugador
+All soldiers go for their home. Gives back how many they are.|Todos los soldados van a su base. Devuelve cuántos son.
+Trade at the Market|Comerciar en el Mercado
+A hundred of one good for another.|Cien de un bien por otro.
+Use a button|Usar un botón
+As if the player had pressed it.|Como si lo hubiera usado el jugador.
+Tell something|Decir algo
+Show a window|Mostrar una ventana
+A small window of its own on the screen of a player. It stays until it is shown anew or closed. The lines come from line().|Una ventanita propia en la pantalla de un jugador. Se queda hasta que se muestre de nuevo o se cierre. Las líneas salen de line().
+Close the window|Cerrar la ventana
+A line for a window|Una línea para una ventana
+With a button when it has a text for one. value is what the event “A line of my window is used” gets.|Con un botón, si tiene texto para uno. value es lo que recibe el evento “Se usa una línea de mi ventana”.
+A text in two languages|Un texto en dos idiomas
+Everybody reads their own.|Cada quien lee el suyo.
+Seconds as a clock|Segundos como reloj
+200 becomes 3:20.|200 pasa a ser 3:20.
+Show the whole land|Mostrar todo el mapa
+The smaller one|El menor
+The larger one|El mayor
+Keep between|Mantener entre
+Round down|Redondear hacia abajo
+Round up|Redondear hacia arriba
+Round|Redondear
+Without the sign|Sin el signo
+Square root|Raíz cuadrada
+A random whole number|Un entero al azar
+From least to most, both included. Every use rolls anew: keep it in a value when you need it twice.|De least a most, los dos incluidos. Cada uso tira de nuevo: guárdalo en un valor si lo necesitas dos veces.
+With a chance|Con una probabilidad
+True in n of a hundred cases.|Cierto en n de cada cien casos.
+Is it in the list?|¿Está en la lista?
+Keep those that fit|Quedarse con los que encajan
+Add up|Sumar todo
+The one with the most|El que más tiene
+Nothing when the list is empty.|Nada si la lista está vacía.
+A new list, for example one => one * 2|Una lista nueva, por ejemplo one => one * 2
+Sort|Ordenar
+The smallest first.|El menor primero.
+One by chance|Uno al azar
+Put into a list|Poner en una lista
+At the end.|Al final.
+Wait|Esperar
+The part in { } happens after so many seconds. What comes behind it happens at once.|La parte entre { } ocurre al cabo de esos segundos. Lo que viene detrás ocurre enseguida.
+Ask a player|Preguntar a un jugador
+Shows a question with yes and no. Without an answer in time it means no. computer: what a computer player answers.|Muestra una pregunta de sí o no. Sin respuesta a tiempo significa que no. computer: lo que responde un jugador de la computadora.
+Ask for a number|Pedir un número
+Shows a question with a slider. The answer has the name behind “as”. computer: the number a computer player gives, null for none.|Muestra una pregunta con un deslizador. La respuesta lleva el nombre que va tras “as”. computer: el número que da un jugador de la computadora, null para ninguno.
+To the left|A la izquierda
+To the right|A la derecha
+Made of nodes|Hecha de nodos
+Seconds played|Segundos jugados
+Steps played|Pasos jugados
+Length of a season|Duración de una estación
+All players|Todos los jugadores
+Enemies of a player|Enemigos de un jugador
+Friends of a player|Amigos de un jugador
+Name of a player|Nombre de un jugador
+Number of studies|Número de estudios
+Number of units|Número de unidades
+Number of buildings|Número de edificios
+Units of a player|Unidades de un jugador
+Kind of a unit|Clase de una unidad
+Owner of a unit|Dueño de una unidad
+Health of a unit|Vida de una unidad
+Home of a player|Base de un jugador
+Spots of a place|Puntos de un lugar
+Number of partners|Número de socios
+State of an economy|Estado de una economía
+Length of a list|Largo de una lista
+For example one => one.to == me|Por ejemplo one => one.to == me
+For example one => one.owed|Por ejemplo one => one.owed
+Make something of each|Hacer algo con cada uno
+Take out of a list|Sacar de una lista
+A function of my own|Una función propia
+For each|Para cada uno
+A field of a record|Un campo de una ficha
+One out of a list|Uno de una lista
+## nodes and code: the events
+The match begins|Empieza la partida
+Again and again|Una y otra vez
+Every so many seconds.|Cada tantos segundos.
+At a time|En un momento
+Once, after so many seconds.|Una vez, al cabo de tantos segundos.
+Something becomes true|Algo pasa a ser cierto
+Looks once a second, and runs when the condition was not true before.|Mira una vez por segundo, y se ejecuta si la condición no era cierta antes.
+I kill a unit|Mato una unidad
+I destroy a building|Destruyo un edificio
+I lose something|Pierdo algo
+A unit or a building.|Una unidad o un edificio.
+I train a unit|Entreno una unidad
+I finish a building|Termino un edificio
+I learn a study|Termino un estudio
+A season begins|Empieza una estación
+An enemy is out|Un enemigo queda fuera
+My side takes a place|Mi bando toma un lugar
+My side loses a place|Mi bando pierde un lugar
+A button is used|Se usa un botón
+One of the buttons under “On the screen”.|Uno de los botones de “En la pantalla”.
+A line of my window is used|Se usa una línea de mi ventana
+Somebody has pressed the button of a line that panel() has shown. value is what that line carries.|Alguien usó el botón de una línea mostrada por panel(). value es lo que lleva esa línea.
+A computer player thinks|Un jugador de la computadora piensa
+Several times in a minute, for every computer player: me.|Varias veces por minuto, para cada jugador de la computadora: me.
+The incomes are counted|Se cuentan los ingresos
+Every half minute, once for the match, after what was due has been paid. Only with loans.|Cada medio minuto, una vez para la partida, después de pagar lo que vencía. Solo con préstamos.
+Payments are due|Vencen pagos
+due is the list of all loans whose payment is due now. Only with loans.|due es la lista de todos los préstamos cuyo pago vence ahora. Solo con préstamos.
+Somebody makes an offer|Alguien hace una oferta
+me is who makes it. Only with loans.|me es quien la hace. Solo con préstamos.
+A loan is paid back early|Un préstamo se devuelve antes
+All at once, by the player’s own wish. me is who paid. Only with loans.|De una vez, porque el jugador lo quiere. me es quien pagó. Solo con préstamos.
+A loan is agreed|Se acuerda un préstamo
+me is who borrows. Only with loans.|me es quien pide. Solo con préstamos.
+Looks once a second: whoever the condition is true for has won.|Mira una vez por segundo: gana aquel para quien la condición es cierta.
+Looks once a second: whoever the condition is true for is out.|Mira una vez por segundo: queda fuera aquel para quien la condición es cierta.
+## nodes and code: the steps
+Begins a function. Its nodes run whenever it is called, and it can be used like any other node.|Empieza una función. Sus nodos se ejecutan cada vez que se la llama, y se usa como cualquier otro nodo.
+If|Si
+yes when the condition is true, otherwise no. “next” goes on after either.|sí cuando la condición es cierta; si no, no. “sigue” continúa después de cualquiera.
+“do” runs once for everything in the list, “next” when it is through.|“hacer” se ejecuta una vez por cada cosa de la lista; “sigue”, cuando termina.
+As long as|Mientras
+“do” runs again and again as long as the condition is true.|“hacer” se ejecuta una y otra vez mientras la condición sea cierta.
+Keep a value|Guardar un valor
+Works something out once and remembers it for the nodes behind it.|Calcula algo una vez y lo recuerda para los nodos que siguen.
+Change|Cambiar
+Puts a new value into a variable or a field: count, money[me] or loan.owed.|Pone un valor nuevo en una variable o un campo: count, money[me] o loan.owed.
+Give back|Devolver
+Ends the function; the value is its result.|Termina la función; el valor es su resultado.
+Leave the loop|Salir del bucle
+Next round|Siguiente vuelta
+Goes on with the next one in the loop.|Sigue con el siguiente del bucle.
+Every name in it that is not known becomes an input, for example owed * rate / 100.|Cada nombre que no se conoce pasa a ser una entrada, por ejemplo owed * rate / 100.
+Lines of code in the middle of the nodes.|Líneas de código en medio de los nodos.
+Add|Sumar
+Subtract|Restar
+Multiply|Multiplicar
+Divide|Dividir
+Remainder|Resto
+At least|Al menos
+Less than|Menos que
+At most|Como mucho
+Is the same|Es igual
+Is not the same|No es igual
+And|Y
+Or|O
+Not|No es así
+If nothing, then|Si no hay nada, entonces
+One or the other|Uno u otro
+A list|Una lista
+A record|Una ficha
+What a loan costs in one season, in gold. The Economy window shows it too.|Lo que cuesta un préstamo en una estación, en oro. La ventana Economía también lo muestra.
+What is due for a loan at the next payment. The Economy window shows it too.|Lo que toca pagar de un préstamo en el próximo pago. La ventana Economía también lo muestra.
+What the Market of player p keeps: fee is the usual share, for example 0.3.|Lo que se queda el Mercado del jugador p: fee es la parte normal, por ejemplo 0.3.
+How much the villagers of player p bring in: 1 is the usual.|Cuánto traen los aldeanos del jugador p: 1 es lo normal.
+Loans made of nodes|Préstamos hechos de nodos
+Closer|Más cerca
+Income of the last season|Ingresos de la última estación
+What gold costs|Lo que cuesta el oro
+Payments missed|Pagos fallados
+A way to win|Una forma de ganar
+A way to lose|Una forma de perder
+no|no
+yes|sí
 `;

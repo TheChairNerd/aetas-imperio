@@ -1,6 +1,6 @@
 # The rules workshop
 
-A page where anybody makes their own kind of game, without code. This file is for whoever wants to use it, change it, or put it on a website of their own.
+A page where anybody makes their own kind of game: without code, or with a program of their own, as a graph of nodes or as pure code. This file is for whoever wants to use it, change it, or put it on a website of their own.
 
 | You want to | Go to |
 |---|---|
@@ -74,13 +74,22 @@ An AI without tools does it too: give it the address of `MANUAL.md` or its text,
 | File | What it does |
 |---|---|
 | `src/rules/page.js`, `parts.js` | the page |
+| `src/rules/code.js` | “Nodes and code”: the sheets, the panel, the trial match |
+| `src/rules/sheet.js`, `fields.js`, `find.js` | the nodes, their fields, and the search for functions |
+| `src/rules/coder.js` | the editor for code |
+| `src/rules/unfold.js` | turns code into nodes, nodes into code, and rules into code |
+| `src/rules/tryout.js` | the trial match, in a helper of its own |
 | `src/rules/guide.js` | the ten steps |
 | `src/rules/manual.js` | the manual, made from the tables the game itself reads with |
 | `src/rules/tell.js` | reads a type back in plain words |
 | `src/rules/trial.js`, `checker.js` | the check |
 | `src/rules/shelf.js` | what is kept on the device, and the list of examples |
 | `src/sim/own.js` | reads a type and plays it |
+| `src/sim/script.js` | the language: reads code, writes it, and runs it within limits |
+| `src/sim/library.js` | every function and event a program has |
+| `src/sim/nodes.js`, `program.js` | make a program of nodes, and run it in a match |
 
 - **A new example:** put the document into `types/`, name it in `src/rules/shelf.js`, and `npm test` checks it like the others.
 - **A new part of the language:** add it to the tables in `src/sim/own.js`, then `node rules/manual.mjs` writes `MANUAL.md` anew. A test compares the two.
+- **A new function for programs:** one entry in `LIB` in `src/sim/library.js` is enough. It is a node, a call in the code and a line of the manual at once. It must give the same on every device: chance only through the match's own dice, no `sin`, `pow` or `atan2`.
 - **A new text on the page** needs its Spanish in `src/words/es-rules.js`. A test finds the missing ones.

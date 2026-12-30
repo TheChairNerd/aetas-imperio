@@ -1166,6 +1166,9 @@ Build a Market to make offers of your own.|Construye un mercado para hacer tus p
 New deal|Nuevo trato
 With|Con
 Interest|Interés
+Yes|Sí
+No|No
+{} more|{1} más
 Seasons|Estaciones
 The borrower gets|Quien pide recibe
 now and pays back|ahora y devuelve

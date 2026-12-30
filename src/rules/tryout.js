@@ -1,0 +1,22 @@
+// A match that runs beside the editor while one looks at the program: every node and every line shows how often it ran and what came out last. It is the real engine, without pictures.
+// The same file serves both sides: createTryout() on the page, tryout() inside the helper (work.js).
+import { createSim, step } from '../sim/sim.js';
+import { TPS } from '../sim/data.js';
+import { spy } from '../sim/program.js';
+
+const short = (s, n = 26) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+/** A value as one reads it on a node. names: what the players are called. */
+export function told(v, deep = 0) { if (v === undefined) return ''; if (v === null) return 'null'; if (typeof v === 'number') return String(Math.round(v * 100) / 100); if (typeof v === 'boolean') return String(v); if (typeof v === 'string') return short(`"${v}"`, 22); if (Array.isArray(v)) return deep ? `[${v.length}]` : short(`[${v.slice(0, 4).map((q) => told(q, 1)).join(', ')}${v.length > 4 ? `, … ${v.length}` : ''}]`); if (typeof v === 'object') { if ('hp' in v && 'type' in v) return short(v.type); if ('owed' in v || 'rate' in v) return short(`${v.owed !== undefined ? `owed ${told(v.owed)}` : `n ${told(v.n)}`}, ${v.rate} %`); return deep ? '{ … }' : short(`{ ${Object.entries(v).filter(([, q]) => q !== undefined).slice(0, 3).map(([k, q]) => `${k}: ${told(q, 1)}`).join(', ')} }`); } return ''; }
+
+/** Inside the helper. send(message). Answers with { hear(message) }. */
+export function tryout(send) {
+  let S = null, eye = null, speed = 16, last = 0, due = 0, said = 0, news = [], timer = 0, orders = [], first = true; const now = () => performance.now();
+  const share = () => { if (!S) return; said = now(); const n = {}, v = {}; for (const [k, q] of Object.entries(eye.n)) n[k] = q; for (const [k, q] of Object.entries(eye.v)) v[k] = told(q); const O = S.own; send({ secs: S.tick / TPS, n, v, vars: Object.fromEntries(Object.entries(O.v || {}).map(([k, q]) => [k, Array.isArray(q) && S.rule.own.code.vars?.find((x) => x.id === k)?.of === 'player' ? q.map((x) => told(x)) : told(q)])), players: S.players.map((P) => ({ name: P.name, alive: P.alive, ai: !!P.ai, res: P.res.map(Math.floor), folk: S.ents.reduce((a, e) => a + (e.p === P.id && e.unit ? 1 : 0), 0), owed: (S.loans || []).reduce((a, l) => a + (l.to === P.id ? l.owed : 0), 0) })), trouble: (O.trouble || []).map((t) => ({ ...t, at: t.at / TPS })), news, ask: (O.ask || []).filter((q) => !S.players[q.p]?.ai).map((q) => ({ id: q.id, p: q.p, text: q.text, least: q.least, most: q.most, by: q.by, left: Math.max(0, (q.end - S.tick) / TPS) })), panel: O.panel?.find((q) => q) || null, halt: !!O.halt, over: S.over, speed }); news = []; first = false; };
+  const one = () => { step(S, orders.splice(0)); for (const e of S.events) if (e.k === 'own' && e.w === 'say' && news.length < 30) news.push({ at: S.tick / TPS, text: e.text, mood: e.mood, to: e.to }); };
+  function loop() { timer = 0; if (!S || !speed || S.over) { share(); return; } const t = now(); due = Math.min(due + (t - last) / 1000 * TPS * speed, TPS * speed); last = t; while (due >= 1 && now() - t < 24 && !S.over) { one(); due--; } if (now() - said > 160) share(); timer = setTimeout(loop, due >= 1 ? 0 : 12); }
+  const wake = () => { if (!timer) { last = now(); due = 0; timer = setTimeout(loop, 0); } };
+  return { hear(m) { try { if (m.run === 'start') { S = createSim({ seed: m.seed || 7, map: m.map || 'openmarch', own: m.doc, players: Array.from({ length: m.seats || 3 }, (_, i) => ({ ai: m.person && !i ? null : 'normal', name: 'ABCDEFGH'[i] })) }); eye = spy(S); speed = m.speed; share(); wake(); } else if (!S) return; else if (m.run === 'speed') { speed = m.speed; if (speed) wake(); share(); } else if (m.run === 'step') { for (let i = 0; i < (m.n || 1); i++) one(); share(); } else if (m.run === 'act') { orders.push(m.act); if (!speed) { one(); share(); } } } catch (e) { S = null; send({ error: String(e?.message || e).slice(0, 200) }); } } };
+}
+
+/** On the page. on(message) */
+export function createTryout(setup, on) { let w = new Worker(new URL('./work.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data }) => { if (w) on(data); }; w.onerror = (e) => { if (w) on({ error: String(e.message || 'the helper stopped') }); }; const say = (m) => w?.postMessage({ ...m, live: true }); say({ run: 'start', ...setup }); return { speed: (v) => say({ run: 'speed', speed: v }), step: (n) => say({ run: 'step', n }), act: (act) => say({ run: 'act', act }), end() { w?.terminate(); w = null; } }; }

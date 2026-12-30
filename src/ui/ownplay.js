@@ -3,6 +3,7 @@
 import './kinds.css';
 import { el, clear, press, icon, ICONS } from './dom.js';
 import { createOwn, waits } from './own.js';
+import { createOwnAsk } from './ownask.js';
 import { ready, wordsOf } from '../sim/own.js';
 import { HANDS } from '../sim/sim.js';
 import { TPS } from '../sim/data.js';
@@ -17,7 +18,7 @@ export function createOwnPlay({ S, me, g, view, live, put, say, sound, rules }) 
   const doc = S.rule.own, w = (t) => wordsOf(t, tongue()), team = me >= 0 ? S.players[me].team : -9, sign = (k, or) => (ICONS.includes(k) ? k : or), css = (p) => TEAM_CSS[(S.players[p]?.hue ?? p) % 16], modeOf = (b) => 'own:' + b.id, button = (m) => (typeof m === 'string' && m.startsWith('own:') ? (doc.screen?.buttons || []).find((b) => modeOf(b) === m) : null), open = () => me >= 0 && S.players[me].alive && !S.over;
   const state = (b) => { const no = open() ? ready(S, me, b, HANDS) : 'never'; return { no, left: no === 'wait' ? waits(S, me, b) : 0 }; }, press1 = (b, at = null) => { g.say({ k: 'rule', b: b.id, ...(at ? { x: at.x, y: at.y } : {}) }); sound?.ui('set'); };
   const part = createOwn({ S, me, doc, state, sound, told: rules, aimed: () => button(g.mode)?.id || null, use(b) { if (b.at !== 'land') { press1(b); return; } g.cancelPlan?.(); g.mode = g.mode === modeOf(b) ? null : modeOf(b); } });
-  live.classList.add('owned'); put(part.strip); put(part.powers); const fit = new ResizeObserver(() => live.style.setProperty('--owns', part.strip.offsetHeight + 'px')); fit.observe(part.strip);
+  const asks = doc.code && me >= 0 ? createOwnAsk({ S, me, send: (o) => g.say(o), sound, sign: sign(doc.icon, 'star') }) : null; live.classList.add('owned'); put(part.strip); put(part.powers); if (asks) { put(asks.win); put(asks.ask); } const fit = new ResizeObserver(() => live.style.setProperty('--owns', part.strip.offsetHeight + 'px')); fit.observe(part.strip);
 
   // ── the names of the places ──
   const box = el('div.placenames'), signs = []; live.prepend(box); for (const s of view.places?.spots || []) { const p = doc.places[s.i]; if (!p.name) continue; const e = el('span', w(p.name)); e.p = p; box.append(e); signs.push([s, e]); }
@@ -37,7 +38,7 @@ export function createOwnPlay({ S, me, g, view, live, put, say, sound, rules }) 
     answer(t) { const b = button(g.mode); if (!b) return false; g.mode = null; if (state(b).no) { sound?.ui('no'); return true; } press1(b, t); return true; },
     /** What a finger is asked for: [heading, words]. */
     ask(m) { const b = button(m); return b ? [w(b.name), w(b.note) || 'Tap the place on the land where it should happen.'] : null; },
-    update() { part.update(); if (S.over && !part.powers.hidden) part.powers.hidden = true; if (card) card.classList.toggle('late', S.tick > FREE * TPS * 0.9); },
+    update() { part.update(); asks?.update(); if (S.over && !part.powers.hidden) part.powers.hidden = true; if (card) card.classList.toggle('late', S.tick > FREE * TPS * 0.9); },
     names,
     told(e) {
       const at = e.x != null ? { x: e.x, y: e.y } : null, nm = (p) => S.players[p]?.name || '';
@@ -46,6 +47,6 @@ export function createOwnPlay({ S, me, g, view, live, put, say, sound, rules }) 
       if (e.w === 'take') { const p = doc.places[e.place]; if (p?.look === 'none' && !p.name) return; const what = w(p.name) || tr('a place'); if (e.team === -2) { if (me < 0 || S.own.held[e.place][e.spot] === -2) if (rare('fight' + e.place + '.' + e.spot, 20)) say(`There is fighting for ${what}`, { at, ic: 'sword' }); return; } if (e.team < 0) { if (rare('left' + e.place + '.' + e.spot, 15)) say(`Nobody holds ${what} any more`, { at, ic: sign('flag', 'star') }); return; } const ours = e.team === team; say(e.p === me ? `You hold ${what}` : `${nm(e.p)} holds ${what}`, { good: ours, bad: me >= 0 && !ours, at, ic: sign('flag', 'star'), p: me < 0 ? e.p : -1 }); if (ours) sound?.ui('set'); else if (me >= 0) sound?.ui('bell'); return; }
       if (e.w === 'press' && e.p !== me) { const b = (doc.screen?.buttons || []).find((q) => q.id === e.b); if (b && rare('press' + e.p + e.b, 4)) say(`${nm(e.p)}: ${w(b.name)}`, { ic: sign(b.icon, 'star'), at: me < 0 || view.seen(e.x ?? -9, e.y ?? -9) ? at : null, p: me < 0 ? e.p : -1, ms: 4500 }); }
     },
-    end() { part.end(); fit.disconnect(); box.remove(); card?.remove(); },
+    end() { part.end(); asks?.end(); fit.disconnect(); box.remove(); card?.remove(); },
   };
 }

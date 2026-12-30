@@ -5,16 +5,17 @@ import { UNITS, BUILDINGS, TECHS, REALMS, CHARTERS, TPS, WARN, FIELD_YIELD, STAR
 import { makeRng } from './rng.js';
 import { generate, sizeFor, readLand, T, K, clearMiddle, clearSpot, WARM, abyss } from './map.js';
 import { MODES, calendar } from './modes.js';
-import { read as readRules, rulesOf, settle, open as openRules, own as ownRules, press, barred, reshape, mark, appear, erect } from './own.js';
+import { read as readRules, rulesOf, settle, open as openRules, own as ownRules, press, row, reply, barred, reshape, mark, appear, erect } from './own.js';
 import { createPaths } from './path.js';
-import { think } from './ai.js';
+import { think, site } from './ai.js';
 import { inAge } from './later.js';
 import { fate, still } from './tale.js';
 import { lineOf, works, safe, DOORS, selfCare, politics, decree, turn, legacy, ready, begin, raze, die, heaven, SIX, LINES } from './state.js';
 import { RAIL, pieceOn, trains, broken, isTrack } from './rail.js';
 import { closes } from './nature.js';
 import { temperOf } from './temper.js';
-import { openBooks, deal, credit, feeFor, workOf, health } from './credit.js';
+import { openBooks, deal, credit, feeFor, workOf, health, marketRate, partners } from './credit.js';
+import { tools } from './script.js';
 import { falls, fall, annals, record } from './fall.js';
 
 const CELL = 4;
@@ -533,6 +534,7 @@ export function apply(S, c) {
     case 'raze': { const e = S.byId.get(c.id); if (!e || e.p !== c.p || (S.crown && e.type === 'regent')) return false; e.calm = e.hp > stat(S, e.p, e.type).hp * 0.5; if (!e.unit && !e.done) pay(P, costOf(S, c.p, e.type).map((v) => Math.round(v * (1 - e.progress))), 1); e.hp = 0; S.events.push({ k: e.unit ? 'die' : 'fall', id: e.id, p: e.p, type: e.type, x: e.x, y: e.y, dx: e.dx, dy: e.dy, size: e.size }); return true; }
     case 'trade': { const { give, get } = c; if (!(give >= 0 && give < 4 && get >= 0 && get < 4) || give === get || (give | 0) !== give || (get | 0) !== get || P.res[give] < 100 || !S.ents.some((e) => e.type === 'market' && e.p === c.p && e.done && e.hp > 0)) return false; const fee = feeFor(S, c.p, 0.3 * stat(S, c.p, 'eco').fee), k = S.price[give] / S.price[get] * (1 - fee); P.res[give] -= 100; P.res[get] += Math.round(100 * k); if (give < 3) S.price[give] = Math.max(0.2, S.price[give] - 0.03); if (get < 3) S.price[get] = Math.min(9, S.price[get] + 0.03); return true; /* gold itself has no price */ }
     case 'rule': return S.own && !S.tale ? press(S, P, c, HANDS) : false; // a button of a game type somebody made
+    case 'reply': return reply(S, P, c, HANDS); case 'row': return row(S, P, c, HANDS); // what its code asks, and the lines of its window
     case 'lend': case 'borrow': case 'answer': case 'repay': return deal(S, P, c);
     case 'cheat': return S.cheats ? cheat(S, P, c) : false;
     case 'tale': return S.tale ? fate(S, c, TELLER) : false;
@@ -547,7 +549,7 @@ export function apply(S, c) {
 }
 
 /** What a game type may do to the match (own.js). */
-export const HANDS = { stat, addUnit, addBuilding, canPlace, order, soldier, smite, fall, health, score, open: (S, d, P, x, y) => S.paths.open(x, y, medium(d, P.team)) };
+export const HANDS = Object.assign(tools, { apply, site, marketRate: (S) => marketRate(S), partners: (S, p) => partners(S, p), stat, addUnit, addBuilding, canPlace, order, soldier, smite, fall, health, score, open: (S, d, P, x, y) => S.paths.open(x, y, medium(d, P.team)) });
 const TELLER = { stat, addUnit, addBuilding, canPlace, farewell, remove, count, turn, open: (S, d, P, x, y) => S.paths.open(x, y, medium(d, P.team)) };
 /** Help for trying things out, where the match allows it. what: goods (res -1 = all, n), age, techs, quick, units (type, n, x, y, to), finish, heal, hush, slay (id), win. */
 /** Whoever runs the place steps in: such an order comes from the referee, never from a player. hush: nobody is told. */

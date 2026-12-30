@@ -17,7 +17,7 @@ friends on one Wi-Fi: PCs, Macs, iPads, tablets and phones in the same match. No
 - **Boom and Bust**: a game type in which realms lend each other gold at interest, with credit ratings everybody can read. By dolarsabroso.
 - **A last stand instead of a long search.** Whoever cannot build a Town Center any more has a short time left and is shown to everybody. After the match a graph tells its story.
 - **Railways** between two markets, **submarines** under the sea, **bombers** above.
-- **A rules workshop** (`rules/`): anybody makes their own kind of game there, without code, and plays it alone or with friends. See below.
+- **A rules workshop** (`rules/`): anybody makes their own kind of game there and plays it alone or with friends: from ready-made parts without code, or with a program of their own, as a graph of nodes or as pure code. The loans of Boom and Bust are such a graph. See below.
 - **A map editor** with brushes for heights, water, woods, cliffs and marsh, and with buildings, troops, animals, rocks, waterfalls, plants and 50 pieces of scenery to set down.
 - **Made for fingers and for a mouse**: everything has a button within reach of a thumb.
 - **Voice between friends**, straight from device to device.

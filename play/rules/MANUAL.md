@@ -1,6 +1,6 @@
 # Aetas Imperio: how to make a game type
 
-A game type is one JSON document. It says what players begin with, what is different from an ordinary match, what happens during it, how it is won and lost, what is on the screen for it, and what the computer players go for. The game reads the document and plays it. There is no code in it, and nothing in it can do harm to anybody's device.
+A game type is one JSON document. It says what players begin with, what is different from an ordinary match, what happens during it, how it is won and lost, what is on the screen for it, and what the computer players go for. The game reads the document and plays it. For most ideas that is enough, without a line of code; whoever wants more puts a program into it, as nodes or as code (15). Nothing in a type can do harm to anybody's device.
 
 Aetas Imperio is a real-time strategy game: every player has villagers who gather food, wood, stone and gold, raises buildings, trains soldiers, and goes through eight ages. A match is for 1 to 16 players on sides (teams). Everything not mentioned in the document stays as in an ordinary match.
 
@@ -38,7 +38,7 @@ Aetas Imperio is a real-time strategy game: every player has villagers who gathe
 | `icon` | A sign, see 12. |
 | `colour` | Like `#d9a22e`. |
 | `start` | The beginning, see 4. |
-| `economy` | How fast work goes, see 9. `credit: true` brings loans, interest and debts. |
+| `economy` | How fast work goes, see 9. `credit: true` brings loans, interest and debts; `credit: "code"` leaves them to the program, see 15. |
 | `bans` | A list of units, buildings, studies or groups nobody has. |
 | `changes` | Stronger, weaker, cheaper, see 9. |
 | `places` | Places on the land, see 7. At most 8. |
@@ -49,6 +49,7 @@ Aetas Imperio is a real-time strategy game: every player has villagers who gathe
 | `end` | `{ "at": seconds, "by": measure, "low": true, "how": text }`: when time is up, the side with the most (with `low`, the least) wins. `by` is a measure like `{ "what": "score" }`, or just the id of a counter. |
 | `screen` | `goal`: the sentence shown at the beginning, at most 200 letters. `buttons`: see 13. |
 | `ai` | What the computer players do, see 14. Without it they work it out from the rules. |
+| `code` | A program, as nodes or as code, see 15. |
 
 At most 60000 letters in all. What is not known is left out with a remark; what is wrong is reported with its place, like `rules[2].do[0].n`.
 
@@ -294,7 +295,349 @@ They read the rules and work out what to go for: they hold places that count, tr
 - When `goals` is given, they no longer work anything out themselves: name everything they need.
 - `style`: `folk` how many villagers (1 is usual, 0 to 4), `army` how many soldiers (0.1 to 6), `calm` no attack before so many seconds.
 
-## 15. What often goes wrong
+## 15. A program: nodes or code
+
+What the rules above cannot say, a program can: interest, auctions, taxes, bargains, quests, computer players with a mind of their own. A type may have both, or be made of a program alone.
+
+A program is written as **nodes** that are joined with wires, or as **code**. Both are the same: every node is a function, every sheet of nodes can be turned into code and back, and in the match both run as one program. For an AI, code is the easier way; on the page one touch turns it into nodes, and so does the tool `turn_code`.
+
+```
+"code": {
+  "vars": [{ "id": "saved", "of": "player", "start": 0 }, { "id": "percent", "start": 5 }],
+  "sheets": [{ "id": "bank", "name": { "en": "Bank", "es": "Banco" }, "text": "on start {\n  …\n}" }]
+}
+```
+
+- `vars`: what the program remembers. With `"of": "player"` every player has one of their own: `saved[me]`. `start` is a number, a text, true, false, a list or a record. At most 40.
+- `sheets`: at most 24, in any order; a function of one sheet can be called from all others. With `text` a sheet is code, with `nodes` and `wires` it is a graph.
+- A note above an event or a function (a line with `//`) is shown to people: as the note of its node, and in the plain words of the type. Write one.
+
+A whole program, “The Bank”, for the two variables above:
+
+```
+// What the money of a player brings in one minute
+function gain(p) {
+  return floor(saved[p] * percent / 100);
+}
+
+// Shows everybody their own bank book
+function book(p) {
+  panel(p, words("Bank", "Banco"), [
+    line(words("Saved: ", "Guardado: ") + saved[p] + " / 3000"),
+    line(words("Put in 100 gold", "Meter 100 de oro"), words("Save", "Guardar"), 100)
+  ]);
+}
+
+on start {
+  book(me);
+}
+
+// A line of the window is used: value is what that line carries
+on row {
+  if (goods("gold", me) < value) {
+    say(words("Not enough gold", "Falta oro"), me, "bad");
+    return;
+  }
+  give(me, 0, 0, 0, -value);
+  saved[me] += value;
+  book(me);
+}
+
+on every(secs: 60) {
+  saved[me] += gain(me);
+  book(me);
+}
+
+// Computer players save what they can spare
+on think {
+  if (goods("gold", me) > 400) {
+    give(me, 0, 0, 0, -200);
+    saved[me] += 200;
+  }
+}
+
+on wins(if: saved[me] >= 3000, how: words("with the bank", "con el banco")) {
+}
+```
+
+### The language
+
+It looks like JavaScript, and is much smaller.
+
+- A sheet holds events, `on kill(of: "cavalry", wait: 10) { … }`, and functions, `function gain(p) { return … ; }`. Nothing else stands outside of them.
+- Inside: `let a = …;` · `if (…) { … } else { … }` · `for (const one of list) { … }` · `while (…) { … }` · `return`, `break`, `continue` · `a = …`, `+=`, `-=`, `*=`, `/=`, `++`, `--` · calls. Braces are always needed.
+- Values: numbers, texts in quotation marks, `true`, `false`, `null`, lists `[1, 2]`, records `{ x: 1, y: 2 }`. `list[0]`, `record.x`. `+ - * / %`, `== != < <= > >=`, `&& || ! ??`, `a ? b : c`.
+- Instead of the methods of lists there are functions: `keep(list, one => one > 3)`, `sum(list, one => one.owed)`, `sort`, `best`, `change`, `push`, `size`.
+- `me` is the player an event is about. A player is a number. `nameOf(p)` gives the name.
+- An event runs once for every player who is still there. With `for: "match"` it runs once for all and knows no `me`, with `for: "side"` once for each side. Every event takes `once: true`, `wait: seconds` and `if: condition`.
+- `words("English", "Español")` is a text that everybody reads in their own language. It can be put together with others: `words("Saved: ", "Guardado: ") + 12`.
+- What stands in the `{ }` of `wait`, `ask` and `askNumber` happens later; it still knows the values from before. The lines behind it run at once.
+- Counters, places and buttons of the document are used by their id: `add("glory", 1)`, `holds("hill")`, `on button(of: "riders") { … }`. A button may leave out `do` when the program has such an event.
+- There is no way out of the match: no pages, no files, no clock but `time()`, no chance but `random`, `chance` and `pick`. Everybody’s device works out the same.
+- One run takes at most 20000 steps, a list holds 600 things. Whatever goes beyond that is stopped and reported; the match goes on.
+
+### Loans as a program
+
+`"economy": { "credit": true }` switches on the loans as the game has them. `"economy": { "credit": "code" }` leaves all decisions to the program: the game keeps the books and shows the Economy window, and the program says what interest costs (`interest`), what is due (`payment`), collects it (`on payday`), rates the realms (`on books`), and decides what computer players lend and borrow (`on think`, `on offer`). “Boom and Bust” (`boom-and-bust`) is made that way, in nodes: take it as the pattern.
+
+### Nodes in the document
+
+```
+{ "id": "main", "name": "Main",
+  "nodes": [
+    { "id": "a", "do": "on kill", "set": { "of": "cavalry" }, "x": 0, "y": 0, "note": "Whoever kills a rider gets a reward" },
+    { "id": "b", "do": "give", "set": { "gold": 20 }, "x": 300, "y": 0 }
+  ],
+  "wires": [["a", "next", "b", "run"], ["a", "me", "b", "who"]] }
+```
+
+- `do`: `on …` an event, `function` a function of your own (`set.name`, `set.in`: a list of names), the name of any function, or a part of the language: `if`, `for`, `while`, `let`, `:=`, `return`, `break`, `continue`, `=`, `{}`, `//`.
+- `set`: what stands in the fields, by the names of the function’s values. `{ "fx": "price * 2" }` is a formula. A node `=` has its formula in `fx`, `:=` changes `to`, `{}` holds lines of `code`.
+- `wires`: `[from, port, to, port]`. White ones lead to the port `run` and say what happens next: from `next`, or from `yes`, `no`, `do`, `later`. All others carry a value, from `value` or from what an event knows, into a field.
+- At most 500 nodes in all. Faults name their node: `code/main/b`, or their line: `code/bank#12`.
+
+### Events
+
+| on | When | It knows | Settings |
+| --- | --- | --- | --- |
+| `start` | The match begins. | `me` | `for: for?` |
+| `every` | Again and again. Every so many seconds. | `me` | `secs: secs`, `for: for?` |
+| `at` | At a time. Once, after so many seconds. | `me` | `secs: secs`, `for: for?` |
+| `becomes` | Something becomes true. Looks once a second, and runs when the condition was not true before. | `me` | `if`, `for: for?` |
+| `kill` | I kill a unit. | `me`, `rival`, `what`, `x`, `y` | `of: units?` |
+| `raze` | I destroy a building. | `me`, `rival`, `what`, `x`, `y` | `of: houses?` |
+| `lose` | I lose something. A unit or a building. | `me`, `rival`, `what`, `x`, `y` | `of: things?` |
+| `train` | I train a unit. | `me`, `what`, `x`, `y` | `of: units?` |
+| `build` | I finish a building. | `me`, `what`, `x`, `y` | `of: houses?` |
+| `study` | I learn a study. | `me`, `what` | `of: techs?` |
+| `age` | I reach a new age. | `me`, `x`, `y` |  |
+| `season` | A season begins. | `me` | `of: season?`, `for: for?` |
+| `fall` | An enemy is out. | `me`, `rival` | `for: for?` |
+| `relic` | I bring a relic home. | `me`, `x`, `y` |  |
+| `take` | My side takes a place. | `me`, `x`, `y` | `place: place?` |
+| `leave` | My side loses a place. | `me`, `x`, `y` | `place: place?` |
+| `button` | A button is used. One of the buttons under “On the screen”. | `me`, `x`, `y` | `of: button` |
+| `row` | A line of my window is used. Somebody has pressed the button of a line that panel() has shown. value is what that line carries. | `me`, `value` |  |
+| `think` | A computer player thinks. Several times in a minute, for every computer player: me. | `me` |  |
+| `books` | The incomes are counted. Every half minute, once for the match, after what was due has been paid. Only with loans. |  |  |
+| `payday` | Payments are due. due is the list of all loans whose payment is due now. Only with loans. | `due` |  |
+| `offer` | Somebody makes an offer. me is who makes it. Only with loans. | `me`, `offer` |  |
+| `repaid` | A loan is paid back early. All at once, by the player’s own wish. me is who paid. Only with loans. | `me`, `loan` |  |
+| `signed` | A loan is agreed. me is who borrows. Only with loans. | `me`, `loan` |  |
+| `wins` | A way to win. Looks once a second: whoever the condition is true for has won. | `me` | `if`, `how: text?` |
+| `loses` | A way to lose. Looks once a second: whoever the condition is true for is out. | `me` | `if`, `how: text?` |
+
+### Later
+
+| Call | What it does |
+| --- | --- |
+| `wait(secs: secs) { … }` | Wait. The part in { } happens after so many seconds. What comes behind it happens at once. |
+| `ask(p: player = me, text: text, secs: secs = 20, computer: yesno = false) { … }` | Ask a player. Shows a question with yes and no. Without an answer in time it means no. computer: what a computer player answers. |
+| `askNumber(p: player = me, text: text, least: number = 0, most: number = 100, step: number = 1, secs: secs = 30, computer: value = null) as n { … }` | Ask for a number. Shows a question with a slider. The answer has the name behind “as”. computer: the number a computer player gives, null for none. |
+
+### Functions the game asks for
+
+| Write | What it is for |
+| --- | --- |
+| `function interest(loan)` | What a loan costs in one season, in gold. The Economy window shows it too. |
+| `function payment(loan)` | What is due for a loan at the next payment. The Economy window shows it too. |
+| `function marketFee(p, fee)` | What the Market of player p keeps: fee is the usual share, for example 0.3. |
+| `function workRate(p)` | How much the villagers of player p bring in: 1 is the usual. |
+
+### The match and its players
+
+| Call | What it does |
+| --- | --- |
+| `time() → number` | Seconds played. |
+| `ticks() → number` | Steps played. The match counts 20 steps in a second. |
+| `year() → number` | The year. 1 for the first. |
+| `season() → number` | The season. 1 spring, 2 summer, 3 autumn, 4 winter. |
+| `seasonSecs() → number` | Length of a season. In seconds. |
+| `players() → list` | All players. The list of everybody who is still in the match. |
+| `enemies(p: player = me) → list` | Enemies of a player. A list. |
+| `friends(p: player = me) → list` | Friends of a player. A list, without the player. |
+| `isEnemy(a: player = me, b: player) → yesno` | Are they enemies? No during a truce. |
+| `isComputer(p: player = me) → yesno` | Is it a computer player? |
+| `strongest(p: player = me) → player` | The strongest enemy. Nothing when there is none. |
+| `nameOf(p: player = me) → text` | Name of a player. |
+| `side(p: player = me) → number` | Side of a player. A number: friends have the same one. |
+| `score(who: who = me) → number` | Score. |
+| `age(who: who = me) → number` | Age. 1 to 8. |
+| `knows(of: techs, who: who = me) → yesno` | Is a study known? |
+| `studies(who: who = me) → number` | Number of studies. |
+| `relics(who: who = me) → number` | Relics at home. |
+| `alive(who: who = me) → number` | Players left. |
+| `giveAge(n: number = null, who: who = me)` | Give an age. Without a number: one further. |
+| `teach(of: techs, who: who = me)` | Give a study. |
+| `ban(of: any, who: who = me)` | Take something away. Nobody can build, train or learn it any more. |
+| `allow(of: any, who: who = me)` | Allow something again. |
+| `truce(on: yesno = true)` | Begin or end a truce. |
+| `win(who: who = me, how: text? = null)` | Somebody has won. Their whole side wins. |
+| `lose(who: who = me)` | Somebody is out. |
+
+### Goods
+
+| Call | What it does |
+| --- | --- |
+| `goods(good: goodall = "gold", who: who = me) → number` | Goods in store. |
+| `gathered(who: who = me) → number` | Goods gathered. Since the beginning. |
+| `give(who: who = me, food: number = 0, wood: number = 0, stone: number = 0, gold: number = 0)` | Give goods. Less than nothing takes them away. |
+| `transfer(from: player = me, to: player, n: number, good: good = "gold") → number` | Move goods. From one player to another, as far as the first one has them. Gives back how much it was. |
+
+### Units and buildings
+
+| Call | What it does |
+| --- | --- |
+| `units(of: units = "units", who: who = me, place: place? = null) → number` | Number of units. |
+| `buildings(of: houses = "buildings", who: who = me, place: place? = null) → number` | Number of buildings. Only finished ones. |
+| `kills(of: units = "units", who: who = me) → number` | Units killed. |
+| `razed(of: houses = "buildings", who: who = me) → number` | Buildings destroyed. |
+| `lost(of: things = null, who: who = me) → number` | Units and buildings lost. |
+| `unitsOf(p: player = me, of: things = "units") → list` | Units of a player. A list. Buildings too, when you ask for them. |
+| `unitsNear(x: number, y: number, r: number = 8, of: things = "units") → list` | Units near a spot. A list of everybody’s, up to r fields away. |
+| `kindOf(u: one) → text` | Kind of a unit. Its id, for example "hewer". |
+| `isKind(u: one, of: things) → yesno` | Is it one of these? |
+| `ownerOf(u: one) → player` | Owner of a unit. |
+| `healthOf(u: one) → number` | Health of a unit. 0 when it is dead. |
+| `spotOf(u: one) → record` | Where a unit is. A record with x and y. |
+| `homeOf(p: player = me) → record` | Home of a player. A record with x and y: the Town Center, or where they began. |
+| `landSize() → number` | Size of the land. How many fields it is wide. |
+| `spawn(of: unit, n: number = 1, at: at = "home", who: who = me, march: yesno = false)` | Let units appear. march: they go for the strongest enemy. |
+| `raise(of: house, n: number = 1, at: at = "home", who: who = me)` | Let a building appear. It is finished at once. |
+| `boost(of: boost, key: boostkey, mul: number = 1, add: number = 0, secs: number = 0, who: who = me)` | Make stronger or weaker. mul: times, add: more or less. secs 0: for good. of "economy" takes food, wood, stone, gold, build, study, train, villagers. |
+| `heal(of: things = null, part: number = 1, who: who = me)` | Heal. part: 1 is their whole health, 0.5 half of it. |
+| `send(list: units, x: number, y: number, fight: yesno = true)` | Send units somewhere. They fight whoever stands in their way. |
+| `strike(kind: bomb = "thermo", at: at = "foe")` | A bomb out of the sky. |
+
+### Places and counters
+
+| Call | What it does |
+| --- | --- |
+| `holds(place: place? = null, who: who = me) → number` | Places held. How many spots of a place the side of this player holds. |
+| `spotsOf(place: place) → list` | Spots of a place. A list of records with x and y. |
+| `counter(id: counter, who: who = me) → number` | A counter. |
+| `add(id: counter, n: number = 1, who: who = me)` | Add to a counter. |
+| `set(id: counter, n: number = 0, who: who = me)` | Set a counter. |
+
+### Loans
+
+| Call | What it does |
+| --- | --- |
+| `loans() → list` | All loans. A list. A loan has from, to, n, owed, rate, left, late, next: owed, rate, left and late can be changed. |
+| `offers() → list` | All offers. A list. An offer has by, from, to, n, rate, terms. from or to is -1 on the open market. |
+| `income(who: who = me) → number` | Income of the last season. All goods that were gathered. |
+| `debt(who: who = me) → number` | Debts. Everything a player still owes. |
+| `lent(who: who = me) → number` | Money lent. Everything others still owe a player. |
+| `goingRate(usual: number = 10) → number` | What gold costs. The interest of the last five deals, on average. usual: when there was none yet. |
+| `partners(p: player = me) → number` | Number of partners. Realms with which a player has a loan that is honoured. |
+| `missed(p: player = me) → number` | Payments missed. |
+| `setMissed(p: player = me, n: number)` | Set the payments missed. |
+| `economy(p: player = me) → text` | State of an economy. super, solid, lever, crisis or bomb. |
+| `setEconomy(p: player = me, state: state)` | Set the state of an economy. Everybody sees it as a rating: super AAA, solid A, lever B, crisis C, bomb D. |
+| `collect(loan: loan, n: number) → number` | Collect a payment. Moves gold from the debtor to the lender, as far as it goes, and gives back how much it was. What is owed stays as it is: change loan.owed yourself. |
+| `report(loan: loan, what: news = "paid", n: number)` | Report a payment. Both sides read about it: paid, late or settled. |
+| `lend(p: player = me, to: anyone = -1, n: number, rate: number, terms: number) → yesno` | Offer a loan. to -1: on the open market. The player needs a Market. |
+| `borrow(p: player = me, to: anyone = -1, n: number, rate: number, terms: number) → yesno` | Ask for a loan. to -1: on the open market. The player needs a Market. |
+| `answer(p: player = me, offer: offer, yes: yesno = true) → yesno` | Answer an offer. |
+| `repay(p: player = me, loan: loan) → yesno` | Pay a loan back. All of it, when the player has the gold. |
+
+### What computer players do
+
+| Call | What it does |
+| --- | --- |
+| `train(p: player = me, of: unit) → yesno` | Train a unit. In the first building that can, when the player can pay. |
+| `build(p: player = me, of: house) → yesno` | Build something. A villager goes there, when the player can pay. |
+| `research(p: player = me, of: tech) → yesno` | Learn a study. |
+| `attack(p: player = me, foe: player) → number` | Attack a player. All soldiers go for their home. Gives back how many they are. |
+| `trade(p: player = me, give: good, get: good) → yesno` | Trade at the Market. A hundred of one good for another. |
+| `useButton(p: player = me, of: button) → yesno` | Use a button. As if the player had pressed it. |
+
+### On the screen
+
+| Call | What it does |
+| --- | --- |
+| `say(text: text, who: who = me, mood: mood? = null)` | Tell something. |
+| `panel(p: player = me, title: text, lines: list)` | Show a window. A small window of its own on the screen of a player. It stays until it is shown anew or closed. The lines come from line(). |
+| `closePanel(p: player = me)` | Close the window. |
+| `line(text: text, button: text = "", value: value = null) → record` | A line for a window. With a button when it has a text for one. value is what the event “A line of my window is used” gets. |
+| `words(en: text, es: text) → text` | A text in two languages. Everybody reads their own. |
+| `clock(secs: number) → text` | Seconds as a clock. 200 becomes 3:20. |
+| `reveal(secs: secs, who: who = me)` | Show the whole land. |
+
+### numbers
+
+| Call | What it does |
+| --- | --- |
+| `min(a: number, b: number) → number` | The smaller one. |
+| `max(a: number, b: number) → number` | The larger one. |
+| `clamp(n: number, least: number, most: number) → number` | Keep between. |
+| `floor(n: number) → number` | Round down. |
+| `ceil(n: number) → number` | Round up. |
+| `round(n: number) → number` | Round. |
+| `abs(n: number) → number` | Without the sign. |
+| `sqrt(n: number) → number` | Square root. |
+| `random(least: number = 1, most: number = 6) → number` | A random whole number. From least to most, both included. Every use rolls anew: keep it in a value when you need it twice. |
+| `chance(n: number = 50) → yesno` | With a chance. True in n of a hundred cases. |
+
+### lists
+
+| Call | What it does |
+| --- | --- |
+| `size(list: list) → number` | Length of a list. |
+| `contains(list: list, one: value) → yesno` | Is it in the list? |
+| `keep(list: list, f: f) → list` | Keep those that fit. For example one => one.to == me |
+| `sum(list: list, f: f) → number` | Add up. For example one => one.owed |
+| `best(list: list, f: f) → value` | The one with the most. Nothing when the list is empty. |
+| `change(list: list, f: f) → list` | Make something of each. A new list, for example one => one * 2 |
+| `sort(list: list, f: f) → list` | Sort. The smallest first. |
+| `pick(list: list) → value` | One by chance. Nothing when the list is empty. |
+| `push(list: list, one: value)` | Put into a list. At the end. |
+| `drop(list: list, one: value)` | Take out of a list. |
+
+### What the words behind the colons mean
+
+A `?` behind one of them: it may be left out.
+
+| Type | What it is |
+| --- | --- |
+| `player` | a player, such as `me` |
+| `anyone` | a player, or -1: the open market |
+| `who` | a player, a list of players, or a word of 6 like `"enemies"` |
+| `number` | a number |
+| `secs` | seconds, 1 to 14400 |
+| `yesno` | `true` or `false` |
+| `text` | a text, or `words("…", "…")` |
+| `value` | anything |
+| `list` | a list |
+| `f` | what is done with each one: `one => one * 2` |
+| `one` | one unit or building, as `unitsOf()` gives it |
+| `units` | a list of units, or one |
+| `unit` | one unit id |
+| `house` | one building id |
+| `houses` | a building id, a group, or a list |
+| `things` | units or buildings: id, group or list |
+| `tech` | one study |
+| `techs` | a study, or a list |
+| `any` | units, buildings, studies, groups |
+| `good` | `"food"`, `"wood"`, `"stone"` or `"gold"` |
+| `goodall` | a good, or `"all"` |
+| `at` | `"home"`, `"place:id"`, another word of 6, or `{ x, y }` |
+| `place` | the id of a place |
+| `counter` | the id of a counter |
+| `button` | the id of a button |
+| `boost` | `"economy"`, or units and buildings |
+| `boostkey` | a key of 9 |
+| `season` | `"spring"`, `"summer"`, `"autumn"`, `"winter"` |
+| `mood` | `"good"` or `"bad"` |
+| `bomb` | `"thermo"` or `"nuke"` |
+| `state` | `"super"`, `"solid"`, `"lever"`, `"crisis"`, `"bomb"` |
+| `news` | `"paid"`, `"late"` or `"settled"` |
+| `loan` | a loan, see `loans()` |
+| `offer` | an offer, see `offers()` |
+| `record` | a record: `{ x, y }` |
+| `for` | `"player"`, `"side"` or `"match"` |
+
+## 16. What often goes wrong
 
 - A bar or a `goal` alone does not win. Add `win` with the same number.
 - A counter nobody changes. Every counter needs `pace`, or a rule with `add` or `set`.
@@ -302,9 +645,10 @@ They read the rules and work out what to go for: they hold places that count, tr
 - Too long. A match people like lasts 15 to 40 minutes. A point a second for one of three places makes about 900 points in 20 minutes.
 - Too much at once. Two mechanics that work together are better than six.
 - The names on the screen and the ids are different things: in rules always write the id. The game also understands the English names of units, buildings and studies.
+- A program that computer players do not understand. They know what a rule or a button does, also when it is written as code, but not what a new idea is good for: tell them with `on think`, or with `goals`.
 - A horde that comes too early: before the fourth minute nobody has soldiers.
 
-## 16. All ids
+## 17. All ids
 
 ### Groups
 
@@ -603,7 +947,7 @@ Heroes: `alfred` King Alfred, `guthrum` Guthrum, `lezo` Blas de Lezo, `dunant` H
 | `shields` | Force Shields | 8 | Troops that are not being shot at mend themselves |
 | `nanites` | Repair Nanites | 8 | Buildings mend themselves |
 
-## 17. Two whole examples
+## 18. Two whole examples
 
 Three hills bring points:
 

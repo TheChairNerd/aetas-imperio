@@ -2,12 +2,13 @@
 // wins, what loses, and what makes the counters grow. The everyday work stays with ai.js: this file only says what matters more than usual, and where the soldiers belong.
 import { UNITS, BUILDINGS, TECHS, TPS } from './data.js';
 import { GOODS, members, GROUPS, holds, ready, recount } from './own.js';
+import { lists, doneBy } from './lists.js';
 import { allowed, soldier, foes, gap, costOf, canPay, ownUnit, why, hidden, HANDS } from './sim.js';
 
 const kinds = (of) => [].concat(of ?? []).flatMap((k) => (k in GROUPS ? members(k) : [k])), known = new WeakMap(), UP = [undefined, '>=', '>', '='], OURS = [undefined, 'me', 'side', 'allies'];
 /** What the computers go for in a type: what its author wrote, or what follows from its rules. guessed: nobody wrote it down. */
 export function goalsOf(doc) {
-  let l = known.get(doc); if (!l) known.set(doc, l = doc.ai?.goals?.length ? doc.ai.goals : guess(doc)); return l;
+  let l = known.get(doc); if (!l) known.set(doc, l = doc.ai?.goals?.length ? doc.ai.goals : guess(lists(doc))); return l;
 }
 function guess(doc) {
   const out = new Map(), seen = new Set(), add = (g) => { const key = [g.do, g.of, g.place].join('|'), was = out.get(key); if (!was) out.set(key, { weight: 1, guessed: true, ...g }); else { was.weight = Math.max(was.weight, g.weight ?? 1); if (g.n) was.n = Math.max(was.n || 0, g.n); } };
@@ -36,7 +37,7 @@ function guess(doc) {
 }
 
 /** Whether a type leaves everything as it is in any conquest that has to do with winning: then the computers play it like one. */
-export const plain = (doc) => !doc.ai && !doc.win && !doc.lose && !doc.end && !doc.rules && !doc.places && !doc.counters && !doc.screen?.buttons && doc.usual.includes('halls');
+export const plain = (raw) => { const doc = lists(raw); return !doc.ai && !doc.win && !doc.lose && !doc.end && !doc.rules && !doc.places && !doc.counters && !doc.screen?.buttons && doc.usual.includes('halls'); };
 /** What matters to one computer player at this moment. L: what its strength allows. */
 export function plan(S, P, M, L) {
   recount(S); const doc = S.rule.own, st = doc.ai?.style || {}, goals = goalsOf(doc).filter((g) => !g.if || g.if.every((c) => holds(S, c, P.id, HANDS, null, true))), of = (...k) => goals.filter((g) => k.includes(g.do) && (g.weight ?? 1) > 0), want = [0, 0, 0, 0], keep = [0, 0, 0, 0], late = S.tick > 9000 || P.folk >= L.folk * 0.7;
@@ -58,11 +59,11 @@ export function strive(S, P, give, M, D, t) {
 }
 /** Whether this is the moment for a button nobody has said anything about. */
 function wise(S, P, b, army, threat) {
-  const c = b.cost || {}; if (GOODS.some((g, i) => (c[g] || 0) > 0 && P.res[i] < c[g] * 1.3)) return false; const fights = !!threat || army.some((u) => u.order.k === 'attack'); return b.do.every((a) => (a.do === 'boost' && a.secs ? a.of === 'economy' || fights : a.do === 'heal' ? army.length > 3 && fights : a.do === 'truce' ? !!a.on === !!threat : true));
+  const c = b.cost || {}; if (GOODS.some((g, i) => (c[g] || 0) > 0 && P.res[i] < c[g] * 1.3)) return false; const fights = !!threat || army.some((u) => u.order.k === 'attack'); return doneBy(S.rule.own, b.id).every((a) => (a.do === 'boost' && a.secs ? a.of === 'economy' || fights : a.do === 'heal' ? army.length > 3 && fights : a.do === 'truce' ? !!a.on === !!threat : true));
 }
 /** Where to use a button that wants a place: a strike where many of the others and none of one's own are, everything else at home. */
 function aim(S, P, b, home) {
-  if (!b.do.some((a) => a.do === 'strike')) { const h = S.own.held.flatMap((l, i) => l.map((t, j) => [t, S.rule.spots[i][j]])).find(([t]) => t === P.team); return h && b.do.some((a) => a.do === 'units') ? { x: h[1][0], y: h[1][1] } : { x: home.x, y: Math.min(S.N - 1, home.y + 4) }; }
+  const does = doneBy(S.rule.own, b.id); if (!does.some((a) => a.do === 'strike')) { const h = S.own.held.flatMap((l, i) => l.map((t, j) => [t, S.rule.spots[i][j]])).find(([t]) => t === P.team); return h && does.some((a) => a.do === 'units') ? { x: h[1][0], y: h[1][1] } : { x: home.x, y: Math.min(S.N - 1, home.y + 4) }; }
   let best = null, bs = 3; const them = S.ents.filter((e) => e.hp > 0 && !e.in && foes(S, P.id, e.p) && !hidden(S, e, P.id)), us = S.ents.filter((e) => e.hp > 0 && e.p >= 0 && S.players[e.p].team === P.team), step = Math.max(1, them.length / 24 | 0); for (let i = 0; i < them.length; i += step) { const q = them[i]; let v = 0; for (const e of them) if (gap(q, e) < 4) v += e.unit ? 1 : e.type === 'hall' || e.type === 'keep' ? 5 : 2; for (const e of us) if (gap(q, e) < 7) v -= 4; if (v > bs) { bs = v; best = q; } } return best && { x: best.x, y: best.y };
 }
 

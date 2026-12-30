@@ -14,12 +14,13 @@ const PARTS = [
   ['ok', 'Let it be checked', 'Press “Check”. The page looks whether your game can be won, and computer players try it in three whole matches. What is wrong is marked where it stands.', ''],
   ['gift', 'Play it, and share it', '“Play it” begins a match at once. “Share” makes a link that carries the whole game to your friends.', ''],
 ];
-/** What stands in the sheet. there: the public list can be reached; begin, example, ai, manual: what the buttons do; long: how the page makes its buttons. */
-export function guide({ there, begin, example, ai, manual, long }) {
-  return el('div.w-page.w-guide', el('p', 'No code is needed. A game type is made of parts that read like sentences, and the page has a button for each of them. The example all the way through is “Three Hills”, which is ready to play.'),
+/** What stands in the sheet. there: the public list can be reached; begin, example, boom, ai, manual: what the buttons do; long: how the page makes its buttons. */
+export function guide({ there, begin, example, boom, ai, manual, long }) {
+  return el('div.w-page.w-guide', el('p', 'You can do it without a line of code: a game type is made of parts that read like sentences, and the page has a button for each of them. The example all the way through is “Three Hills”, which is ready to play.'),
     el('div.row', long('Begin a new one', begin, '.gold', 'plus'), long('Open the example', example, '', 'flag'), long('With an AI', ai, '', 'star')),
     el('ol', PARTS.map(([ic, name, text, like], i) => el('li', icon(ic), el('div', el('h3', name), el('p', text), i === PARTS.length - 1 && there ? el('p', 'It also puts your game into the public list, where everybody finds it, here and in the game.') : '', like ? el('p.w-like', el('b', 'Three Hills'), el('span', like)) : '')))),
     el('p', 'In a hurry? “Ready pieces” puts a whole mechanic into your game with one touch: its counter, its place and its rules.'),
+    el('h3', 'For programmers: nodes and code'), el('p', '“Nodes and code” is a whole workshop of its own. You join functions with wires, or you write pure code; both are the same program, and one touch turns the one into the other. Events, functions of your own, variables, questions to the players, windows, loans, the thinking of the computer players: all of it can be made there.'), el('p', 'A trial match runs beside it and shows on every node how often it ran and what came out. “Boom and Bust” is made of nodes: open it to see how interest, payments and the bargaining of the computer players work, and change them.'), el('div.row', long('Open “Boom and Bust”', boom, '', 'graph')),
     el('h3', 'Every part in detail'), el('p', 'The manual names everything a game type can do, every unit and every building, and has two whole examples. It is in English, because AIs read it best that way.'),
     el('div.row', long('Read the manual', manual, '', 'book'), el('a.long', { href: './MANUAL.md', target: '_blank', rel: 'noopener' }, icon('copy'), 'As plain text, for an AI')));
 }
