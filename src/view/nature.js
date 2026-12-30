@@ -14,7 +14,7 @@ import { seasons } from './woods.js';
 const SQUARE = 24, HIGH = new Set(['wall', 'needle', 'arch', 'falls']), any = (a, b = 0) => { const v = Math.sin(a * 12.9898 + b * 78.233 + 4.7) * 43758.5453; return v - Math.floor(v); };
 
 function stoneMaterial(C, Q, air, paint, brook) {
-  const T = TEX.nature, { shade, snowed, n } = C, [a, b, green] = ROCKS[air] || ROCKS[''], m = new THREE.MeshStandardNodeMaterial({ roughness: 0.93, metalness: 0 }), q = uv(), way = attribute('iTurn', 'vec4'), p = positionWorld, plain = Q.least;
+  const T = TEX.nature, { shade, snowed, calm: n } = C, [a, b, green] = ROCKS[air] || ROCKS[''], m = new THREE.MeshStandardNodeMaterial({ roughness: 0.93, metalness: 0 }), q = uv(), way = attribute('iTurn', 'vec4'), p = positionWorld, plain = Q.least;
   const t = exactly(T.normal, q).rgb.mul(2).sub(1).toVar(), w = varying(way), N = plain ? normalWorldGeometry : normalize(vec3(t.x.mul(w.x).add(t.z.mul(w.y)), t.y, t.z.mul(w.x).sub(t.x.mul(w.y)))), sky = texture(T.sky, q).r, rgb = texture(T.colour, q).rgb, low = varying(positionGeometry.y.mul(way.z));
   const patch = n(p.xz.mul(0.037)), grit = n(p.xz.mul(0.83).add(p.y.mul(0.37))), band = n(vec2(p.y.mul(0.55).add(p.x.add(p.z).mul(0.04)), w.w.mul(0.7).add(0.37)));
   let c = rgb.mul(1.95).mul(mix(vec3(...b), vec3(...a), smoothstep(0.30, 0.70, band.r.mul(0.55).add(patch.a.mul(0.45))))).mul(w.w.mul(0.22).add(0.90)), earth = vec3(...paint.air.dust).mul(0.24);

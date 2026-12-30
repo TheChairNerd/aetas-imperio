@@ -16,7 +16,7 @@ const WOODS = { '': 'log log stump stump mushrooms mushrooms boulders dead', sou
 const SAND = new Set(['ruin', 'columns', 'cairn', 'stump', 'log', 'mushrooms', 'flowers', 'boulders']);
 
 export function createScenery({ scene, S, C, Q, land, blocks, me = 0, off = false }) {
-  const { N } = S, things = new Map(), rich = Q.least ? 0.2 : Q.level === 'low' ? 0.45 : 1, dry = S.air === 'desert' || S.air === 'south'; let held = '', last = -1, gone = false, asked = null;
+  const { N } = S, things = new Map(), rich = Q.flat ? 0.08 : Q.least ? 0.2 : Q.level === 'low' ? 0.45 : 1, dry = S.air === 'desert' || S.air === 'south'; let held = '', last = -1, gone = false, asked = null;
   const wet = (t) => t === T.RIVER || abyss(t) || t === T.FORD || t === T.REEDS, at = (a, x, y) => (x >= 0 && y >= 0 && x < N && y < N ? a[y * N + x] : -1);
 
   /** From very far up nobody sees a milestone, but each one is a piece of its own to draw, and once more for its shadow: on the widest lands there are two thousand. So
@@ -40,12 +40,12 @@ export function createScenery({ scene, S, C, Q, land, blocks, me = 0, off = fals
 
   // ── what the land has by itself ──
   function wild() {
-    const out = new Map(); if (S.flat || off) return out; const mid = S.rule?.hold ? N / 2 : -99;
+    const out = new Map(); if (S.flat || off) return out; const mid = S.rule?.hold ? N / 2 : -99, kept = S.rule?.own ? S.rule.spots.flat() : []; /* the places of a game type stay free */
     for (let cy = 0; cy * CELL < N; cy++) for (let cx = 0; cx * CELL < N; cx++) {
       const c = cy * 97 + cx, luck = any(c, S.seed % 991); if (luck > 0.84 * rich) continue;
       for (let n = 0; n < 7; n++) {
         const x = cx * CELL + Math.floor(any(c, n * 3 + 1) * CELL), y = cy * CELL + Math.floor(any(c, n * 3 + 2) * CELL), k = y * N + x, g = at(S.terrain, x, y); if (x < 2 || y < 2 || x > N - 3 || y > N - 3 || S.nodeK[k] || (g > T.MEADOW && g !== T.SAND && g !== T.MARSH)) continue;
-        if (S.starts.some((s) => Math.hypot(s.x - x, s.y - y) < 8.5) || Math.hypot(x - mid, y - mid) < 6) continue;
+        if (S.starts.some((s) => Math.hypot(s.x - x, s.y - y) < 8.5) || Math.hypot(x - mid, y - mid) < 6 || kept.some(([u, v]) => Math.hypot(x - u, y - v) < 4)) continue;
         let trees = 0, water = 0, rock = 0, busy = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const near = Math.abs(i) < 2 && Math.abs(j) < 2, t = at(S.terrain, x + i, y + j), o = at(S.nodeK, x + i, y + j); if (wet(t)) water++; if (t === T.ROCK) rock++; if (o === K.TREE && near) trees++; else if (o > 0 && near) busy++; } if (busy) continue;
         const list = (g === T.MARSH ? BOG : g === T.SAND && water > 2 ? SHORE : trees > 1 ? WOODS[S.air] || WOODS[''] : rock > 1 ? CRAG : !trees && !water && !rock && any(c, 51) < 0.13 ? GREAT[S.air] || GREAT[''] : OPEN[S.air] || OPEN['']).split(' '), name = list[Math.floor(any(c, n + 60) * list.length)]; if (name === 'signpost' && luck > 0.5) continue;
         const kinds = PROPS[name][2] || 1, v = (name === 'cairn' ? (S.air === 'steppe' ? 1 : 0) : SAND.has(name) && dry && kinds === 2 ? 1 : Math.floor(any(c, 77) * kinds) % kinds); out.set(`w${x}.${y}.${name}`, [name, x + 0.5 + (any(c, 81) - 0.5) * 0.5, y + 0.5 + (any(c, 82) - 0.5) * 0.5, { v: name === 'ruin' || name === 'columns' ? (dry ? 1 : 0) : v }]); break;

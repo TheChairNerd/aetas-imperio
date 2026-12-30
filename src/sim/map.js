@@ -157,6 +157,13 @@ export function clearMiddle({ N, terrain, nodeK, starts }) {
   const m = N / 2 | 0; for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y < 18) { const k = (m + y) * N + m + x; if (terrain[k] === T.RIVER) terrain[k] = T.FORD; else if (abyss(terrain[k]) || terrain[k] === T.ROCK || terrain[k] === T.REEDS) terrain[k] = T.GRASS; nodeK[k] = 0; }
   join(N, terrain, nodeK, [starts[0], { x: m, y: m - 4 }]);
 }
+/** A round place of open ground anywhere, for a game type that wants one there, with a way to it. Where the realms live on islands it becomes an island as well, and ships are the way. */
+export function clearSpot({ N, terrain, nodeK, starts }, x0, y0, r) {
+  for (let y = -r | 0; y <= r; y++) for (let x = -r | 0; x <= r; x++) { const u = x0 + x, v = y0 + y; if (x * x + y * y > r * r + 1 || u < 1 || v < 1 || u >= N - 1 || v >= N - 1) continue; const k = v * N + u; if (terrain[k] === T.RIVER) terrain[k] = T.FORD; else if (abyss(terrain[k]) || terrain[k] === T.ROCK || terrain[k] === T.REEDS) terrain[k] = T.GRASS; nodeK[k] = 0; }
+  const open = (k) => terrain[k] !== T.ROCK && !abyss(terrain[k]) && terrain[k] !== T.RIVER && !nodeK[k], seen = new Uint8Array(N * N), q = [y0 * N + x0]; seen[q[0]] = 1; while (q.length) { const k = q.pop(), x = k % N; for (const m of [x ? k - 1 : -1, x < N - 1 ? k + 1 : -1, k - N, k + N]) if (m >= 0 && m < N * N && !seen[m] && open(m)) { seen[m] = 1; q.push(m); } }
+  const at = (s) => (s.y + 4) * N + s.x; if (starts.some((s) => seen[at(s)])) return; seen.fill(0); q.push(at(starts[0])); seen[q[0]] = 1; while (q.length) { const k = q.pop(), x = k % N; for (const m of [x ? k - 1 : -1, x < N - 1 ? k + 1 : -1, k - N, k + N]) if (m >= 0 && m < N * N && !seen[m] && open(m)) { seen[m] = 1; q.push(m); } }
+  if (starts.every((s) => seen[at(s)])) join(N, terrain, nodeK, [starts[0], { x: x0, y: y0 - 4 }]);
+}
 /** How the ground rolls by itself, before anybody shapes it. */
 export const rolling = (x, y, seed) => noise(x * 0.045, y * 0.045, seed + 31) * 2.6 + noise(x * 0.13, y * 0.13, seed + 32) * 0.7;
 /**

@@ -150,7 +150,7 @@ function away(S, e) {
 }
 /** Every tree around a place is gone. */
 export function raze(S, x, y, w) { let any = false; for (let j = Math.max(0, Math.floor(y - w)); j <= Math.min(S.N - 1, y + w); j++) for (let i = Math.max(0, Math.floor(x - w)); i <= Math.min(S.N - 1, x + w); i++) { const k = j * S.N + i; if (S.nodeK[k] === K.TREE && far(i + 0.5, j + 0.5, x, y) < w) { S.nodeK[k] = 0; S.nodeA[k] = 0; any = true; S.events.push({ k: 'node', i: k, x: i, y: j }); } } if (any) S.ver++; }
-export function die(S, e, from) { e.hp = 0; const D = S.players[e.p], A = S.players[from]; if (e.unit) D.tally.lost++; if (A && from !== e.p && D.team !== A.team) { if (e.unit) A.tally.killed++; else A.tally.razed++; } S.events.push({ k: e.unit ? 'die' : 'fall', id: e.id, p: e.p, type: e.type, x: e.x, y: e.y, dx: e.dx, dy: e.dy, size: e.size, blast: true }); }
+export function die(S, e, from) { e.hp = 0; const D = S.players[e.p], A = S.players[from]; if (e.unit) D.tally.lost++; if (A && from !== e.p && D.team !== A.team) { if (e.unit) A.tally.killed++; else A.tally.razed++; } S.events.push({ k: e.unit ? 'die' : 'fall', id: e.id, p: e.p, by: from, type: e.type, x: e.x, y: e.y, dx: e.dx, dy: e.dy, size: e.size, blast: true }); }
 /** Friend and foe alike: nobody in the middle is left, houses fall, big buildings are badly damaged. */
 function burst(S, m) {
   const n = m.small ? SIX : NUKES[m.kind], x = m.hx, y = m.hy, q = { x, y }; S.events.push({ k: 'nuke', p: m.p, x, y, r: m.r, kind: m.kind, small: !!m.small });

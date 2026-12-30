@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { choosePacking } from './textures.js';
 import { createFinish } from './finish.js';
 import { me } from '../store.js';
+import { unshaded } from './flat.js';
 
 const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent, query = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
 export const DEVICE = { touch: typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches, phone: /iPhone|Android.*Mobile/.test(ua) || (typeof screen !== 'undefined' && Math.min(screen.width, screen.height) < 500), 
@@ -14,6 +15,8 @@ export const chosen = () => query.get('q') || localStorage.getItem('hm-look') ||
 export function quality(choice = chosen(), found = null) {
   const picked = choice === 'auto' ? found || (DEVICE.phone ? 'low' : DEVICE.touch ? 'mid' : 'high') : choice;
   // The lightest of all is the light one without everything that weak machines choke on: `least` says so.
+  // Below it there is one without any shading, for phones (flat.js): `flat` says so, and all that `least` leaves out is left out there too.
+  if (picked === 'flat') return { name: 'flat', level: 'low', least: true, flat: true, fine: false, ratio: 1.25, shadow: 0, msaa: false, glow: false };
   if (picked === 'min') return { name: 'min', level: 'low', least: true, fine: false, ratio: 1, shadow: 0, msaa: false, glow: false }; const level = ['low', 'mid', 'high'].includes(picked) ? picked : 'mid';
   return { name: level, level, least: false, fine: level !== 'low', ratio: { low: 1.25, mid: 1.6, high: 2 }[level] || 1.6, shadow: { low: 1024, mid: 2048, high: 3072 }[level] || 2048, msaa: level !== 'low', glow: level !== 'low' && !query.has('noglow') };
 }
@@ -25,7 +28,7 @@ export const lensed = () => !!shared?.Q.glow;
 /** One renderer for the whole visit: browsers allow only a few. */
 export async function createStage(canvas, Q) {
   if (shared) return shared; const gl = DEVICE.safari || query.has('gl') || (Q.level === 'low' && !DEVICE.touch && !query.has('gpu')) || Q.least /* a third quicker on weak chips; ?gpu to compare */, renderer = new THREE.WebGPURenderer({ canvas, antialias: Q.msaa, forceWebGL: gl, powerPreference: 'high-performance' }); await renderer.init(); choosePacking(renderer);
-  renderer.toneMappingExposure = 1.12; const finish = createFinish(renderer, Q); renderer.shadowMap.enabled = Q.shadow > 0; if (Q.least) THREE.MeshStandardNodeMaterial.prototype.setupLightingModel = THREE.MeshLambertNodeMaterial.prototype.setupLightingModel; /* plain light on everything: no gloss, a third of the work */ renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMappingExposure = 1.12; const finish = createFinish(renderer, Q); renderer.shadowMap.enabled = Q.shadow > 0; if (Q.least) THREE.MeshStandardNodeMaterial.prototype.setupLightingModel = THREE.MeshLambertNodeMaterial.prototype.setupLightingModel; /* plain light on everything: no gloss, a third of the work */ if (Q.flat) unshaded(); renderer.shadowMap.type = THREE.PCFShadowMap;
   let ratio = Math.min(devicePixelRatio || 1, Q.ratio), w = 1, h = 1, slow = 0, calm = 0, tried = [], floor = 25; const top = ratio, least = Q.least ? 0.5 : 0.75, stage = {
     renderer, Q, kind: renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2', get size() { return [w, h]; }, get ratio() { return ratio; }, onsize: null,
     fit() { const r = canvas.parentElement.getBoundingClientRect(); w = Math.max(1, r.width | 0); h = Math.max(1, r.height | 0); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); finish.fit(); canvas.style.width = canvas.style.height = '100%'; stage.onsize?.(w, h); },
@@ -41,7 +44,7 @@ const MOODS = { day: ['#ffffff', 1, '#ffffff', 1], dawn: ['#ffd2b2', 0.78, '#c3c
 
 export function createScene(stage, N) {
   const now = { a: new THREE.Color('#fff'), i: 1, b: new THREE.Color('#fff'), j: 1 }, goal = { a: new THREE.Color('#fff'), i: 1, b: new THREE.Color('#fff'), j: 1 }, HEMI = new THREE.Color('#aac8f4'), SNOWY = new THREE.Color('#cddcf0'); let moved = 0;
-  const scene = new THREE.Scene(), sky = new THREE.Color('#9fb4c4'); scene.background = new THREE.Color('#0b0d11'); const hemi = new THREE.HemisphereLight('#aac8f4', '#7a6a58', 1.15), sun = new THREE.DirectionalLight('#ffe2b8', 3.3); sun.shadow.camera.layers.enable(3); /* bodies that only throw a shadow: round.js */ scene.add(hemi, sun, sun.target); hemi.layers.enable(1); sun.layers.enable(1); /* they shine in the mirror of the water too */ sun.castShadow = stage.Q.shadow > 0; sun.shadow.mapSize.setScalar(stage.Q.shadow || 16); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
+  const scene = new THREE.Scene(), sky = new THREE.Color('#9fb4c4'); scene.userData.flat = !!stage.Q.flat; scene.background = new THREE.Color('#0b0d11'); const hemi = new THREE.HemisphereLight('#aac8f4', '#7a6a58', 1.15), sun = new THREE.DirectionalLight('#ffe2b8', 3.3); sun.shadow.camera.layers.enable(3); /* bodies that only throw a shadow: round.js */ scene.add(hemi, sun, sun.target); hemi.layers.enable(1); sun.layers.enable(1); /* they shine in the mirror of the water too */ sun.castShadow = stage.Q.shadow > 0; sun.shadow.mapSize.setScalar(stage.Q.shadow || 16); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
   const dir = new THREE.Vector3(-0.55, 0.78, 0.36).normalize(), q = new THREE.Vector3(), warm = new THREE.Color(), SUN = ['#ffe6bf', '#fff0d2', '#ffcf94', '#dfe8ff'], POW = [3.2, 3.6, 3.1, 2.5], HEM = [1.45, 1.4, 1.35, 1.6];
   return {
     scene, sun, hemi, sky,

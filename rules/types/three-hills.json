@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "id": "three-hills",
+  "name": { "en": "Three Hills", "es": "Tres colinas" },
+  "note": { "en": "Three hills lie around the middle. Every second, each hill your side holds alone is worth a point. 900 points win.", "es": "Hay tres colinas alrededor del centro. Cada segundo, cada colina que tu bando ocupe en solitario vale un punto. Con 900 puntos se gana." },
+  "icon": "flag",
+  "colour": "#d9a22e",
+  "start": { "goods": { "food": 400, "wood": 400, "stone": 200, "gold": 200 }, "folk": 6 },
+  "places": [{ "id": "hill", "name": { "en": "Hill", "es": "Colina" }, "at": "around", "n": 3, "far": 0.42, "r": 5, "look": "flag" }],
+  "counters": [{ "id": "glory", "name": { "en": "Glory", "es": "Gloria" }, "of": "side", "show": "bar", "goal": 900, "icon": "star" }],
+  "rules": [
+    { "on": "every", "secs": 1, "for": "side", "if": [{ "what": "holds", "place": "hill" }], "do": [{ "do": "add", "counter": "glory", "n": { "what": "holds", "place": "hill" } }], "note": "One point a second for every hill" },
+    { "on": "true", "if": [{ "what": "counter", "of": "glory", "n": 700 }], "for": "side", "once": true, "do": [{ "do": "say", "text": { "en": "One side is close to winning: take a hill from them!", "es": "Un bando está a punto de ganar: ¡quítenle una colina!" }, "who": "all", "mood": "bad" }] }
+  ],
+  "usual": ["halls"],
+  "win": [{ "if": [{ "what": "counter", "of": "glory", "n": 900 }], "how": { "en": "The hills belong to them", "es": "Las colinas son suyas" } }],
+  "screen": { "goal": { "en": "Hold the hills: every hill brings a point a second. 900 points win.", "es": "Ocupen las colinas: cada una da un punto por segundo. Con 900 puntos se gana." } },
+  "ai": { "goals": [{ "do": "hold", "place": "hill", "weight": 3 }, { "do": "fight", "weight": 1 }], "style": { "army": 1.4 } }
+}

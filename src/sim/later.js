@@ -20,7 +20,7 @@ export function later({ U, B, m, rise, UNITS, BUILDINGS, TECHS, VS, CHARTERS, PR
     sub: { capital: 2.3, ship: 2.4, burner: 1.8, burster: 1.4, boat: 2, cart: 2, sub: 1.5, build: 1.6, armour: 1.2, howitzer: 1.4 },
     thermo: { build: 3.1, foot: 1.2, guard: 1.2, rifle: 1.1, grenade: 1.1, sharp: 1.1, folk: 1.1, armour: 0.95, carrier: 1.2, howitzer: 1.6, engine: 1.5, capital: 1.1, ship: 1.5, sub: 1, air: 0.05 },
   });
-  for (const [k, more] of Object.entries({ guard: { raid: 1.7 }, build: { air: 1.4, capital: 0.8 }, blast: { armour: 2 }, bow: { armour: 0.2, carrier: 0.2, howitzer: 0.35, air: 0.5 }, skirm: { armour: 0.2, carrier: 0.2, howitzer: 0.3, air: 0.4 }, gun: { armour: 0.4, carrier: 0.5, howitzer: 0.6 }, rider: { howitzer: 2, sharp: 1.6 }, heavy: { howitzer: 1.7, sharp: 1.5, rifle: 1.2 }, cannon: { armour: 1.6, carrier: 1.6, howitzer: 2.4, capital: 1.6, air: 0.02 }, folk: { air: 0.3 } })) Object.assign(VS[k], more);
+  for (const [k, more] of Object.entries({ guard: { raid: 1.7 }, build: { air: 1.4, capital: 0.8 }, fort: { air: 0.7, capital: 0.8 }, blast: { armour: 2 }, bow: { armour: 0.2, carrier: 0.2, howitzer: 0.35, air: 0.5 }, skirm: { armour: 0.2, carrier: 0.2, howitzer: 0.3, air: 0.4 }, gun: { armour: 0.4, carrier: 0.5, howitzer: 0.6 }, rider: { howitzer: 2, sharp: 1.6 }, heavy: { howitzer: 1.7, sharp: 1.5, rifle: 1.2 }, cannon: { armour: 1.6, carrier: 1.6, howitzer: 2.4, capital: 1.6, air: 0.02 }, folk: { air: 0.3 } })) Object.assign(VS[k], more);
 
   // ── who fights ──
   // fires: what flies out of the barrel, one for each improvement

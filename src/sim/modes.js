@@ -11,7 +11,8 @@ export const MODES = {
   fullstores: { name: 'Full Stores', note: 'The stores are full to the roof. Build an army at once and settle it by force.', seasons: [90, 90, 90, 90], start: [9000, 9000, 4000, 7000], charter: 2, folk: 8 },
   credit: { name: 'Boom and Bust', note: 'Lend and borrow gold at interest, even with rivals. Partners trade at lower fees, a Super Economy booms, and too much debt is a Fiscal Bomb. Best with three or more.', seasons: [90, 90, 90, 90], credit: true },
 };
-export const calendar = (mode) => { const s = (MODES[mode] || MODES.conquest).seasons.map((v) => v * TPS); return { len: s, from: [0, s[0], s[0] + s[1], s[0] + s[1] + s[2]], year: s[0] + s[1] + s[2] + s[3] }; };
+/** mode: the name of one, or the rules themselves. */
+export const calendar = (mode) => { const s = (mode?.seasons ? mode : MODES[mode] || MODES.conquest).seasons.map((v) => v * TPS); return { len: s, from: [0, s[0], s[0] + s[1], s[0] + s[1] + s[2]], year: s[0] + s[1] + s[2] + s[3] }; };
 /** Where in the year a step lies: 0 = first day of spring, 3.5 = midwinter. */
 export function yearAt(cal, tick) { const y = tick % cal.year; let s = 3; while (y < cal.from[s]) s--; return s + (y - cal.from[s]) / cal.len[s]; }
 

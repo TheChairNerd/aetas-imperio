@@ -9,9 +9,9 @@ export const LAST = 120, ROAM = 300;
 
 /** What every realm still has, counted in one go through everybody. */
 function census(S) {
-  const all = S.players.map(() => ({ folk: 0, seat: 0, site: -1, comes: 0, army: 0, trade: 0, works: 0, market: 0, king: 0 }));
+  const all = S.players.map(() => ({ folk: 0, seat: 0, site: -1, comes: 0, any: 0, army: 0, trade: 0, works: 0, market: 0, king: 0 }));
   for (const e of S.ents) {
-    const q = e.p >= 0 && e.hp > 0 ? all[e.p] : null; if (!q) continue;
+    const q = e.p >= 0 && e.hp > 0 ? all[e.p] : null; if (!q) continue; if (e.unit ? e.cls !== 'beast' : !BUILDINGS[e.type].wall && !BUILDINGS[e.type].track) q.any++;
     if (e.unit) { if (e.cls === 'folk') q.folk++; else if (e.type === 'regent') q.king++; else if (e.cls === 'cart' || e.type === 'fishboat') q.trade++; else if (soldier(e)) q.army++; continue; }
     if (e.type === 'hall') { if (!e.done) q.site = Math.max(q.site, e.progress); else { q.seat++; if (e.queue.some((t) => UNITS[t.type]?.cls === 'folk')) q.comes++; } }
     if (e.done && BUILDINGS[e.type].drop) q.works++; if (e.done && e.type === 'market') q.market++;
@@ -31,7 +31,7 @@ export function fall(S, P, why) { P.alive = false; P.last = null; S.events.push(
 export function falls(S) {
   const all = census(S);
   for (const P of S.players) {
-    if (!P.alive) continue; const q = all[P.id]; if (q.seat) P.sat = true; if (S.crown && !q.king) { fall(S, P, 'king'); continue; } if (!q.folk && !q.seat) { fall(S, P, 'gone'); continue; }
+    if (!P.alive) continue; const q = all[P.id]; if (q.seat) P.sat = true; if (S.crown && !q.king) { fall(S, P, 'king'); continue; } const U = S.rule.usual; /* a game type of somebody's own says itself what counts */ if (U && !U.halls) { if (U.people && !q.any) fall(S, P, 'gone'); continue; } if (!q.folk && !q.seat) { fall(S, P, 'gone'); continue; }
     const settled = P.sat || S.wander, why = settled ? lack(S, P, q) : '';      // a land of the editor may begin without a Town Center: there nobody has to have one
     if (!why) { if (P.last) { P.last = null; S.events.push({ k: 'risen', p: P.id }); } continue; }
     if (!hope(S, P, q, why)) { fall(S, P, 'lost'); continue; } if (!P.sat && S.tick < ROAM * TPS) continue;

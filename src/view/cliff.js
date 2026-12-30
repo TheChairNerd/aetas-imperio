@@ -20,7 +20,7 @@ const crack = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y); let a =
 /** So many tiles of wall are in the picture, side by side. */
 const LONG = 6.8;
 function material(C, air, paint, fine) {
-  const { U, n, shade, snowed } = C, [a, b, green] = ROCKS[air] || ROCKS[''], m = new THREE.MeshStandardNodeMaterial({ roughness: 0.93, metalness: 0 }), p = positionWorld, nw = normalWorldGeometry, face = attribute('aShade', 'vec4'), rim = attribute('aRim', 'float'), E = earthen(C, paint);
+  const { U, calm: n, shade, snowed } = C, [a, b, green] = ROCKS[air] || ROCKS[''], m = new THREE.MeshStandardNodeMaterial({ roughness: 0.93, metalness: 0 }), p = positionWorld, nw = normalWorldGeometry, face = attribute('aShade', 'vec4'), rim = attribute('aRim', 'float'), E = earthen(C, paint);
   // Seen from the side: a photographed wall, from its broken rim down to the rubble. Seen from above: weathered stone.
   const side = abs(nw.xz).pow(vec2(3)), wx = side.x.div(side.x.add(side.y).add(1e-4)), wz = wx.oneMinus(), flat = smoothstep(0.50, 0.80, nw.y), deepness = face.z.div(max(face.z.add(face.w), 1.15)).clamp(0.015, 0.985), qx = vec2(p.z.add(p.x.mul(0.21)).div(LONG), deepness), qz = vec2(p.x.add(p.z.mul(0.21)).add(3.1).div(LONG), deepness), qy = vec2(p.x.mul(0.82).sub(p.z.mul(0.57)), p.x.mul(0.57).add(p.z.mul(0.82))).mul(0.36);
   const nx = exactly(TEX.cragN, qx).toVar(), nz = exactly(TEX.cragN, qz).toVar(), ny = exactly(TEX.cliffN, qy).toVar(), deep = mix(nx.b.mul(wx).add(nz.b.mul(wz)), ny.b, flat), wallC = texture(TEX.crag, qx).rgb.mul(wx).add(texture(TEX.crag, qz).rgb.mul(wz)).mul(0.80).add(0.15), topC = texture(TEX.cliff, qy).rgb.mul(0.7).add(0.15);
@@ -40,7 +40,7 @@ function material(C, air, paint, fine) {
 
 /** H: the heights of the ground. */
 export function createCliffs(group, S, C, H, Q, paint) {
-  const N = S.N, e = { low: 0.34, mid: 0.24, high: 0.172 }[Q.level] || 0.24, ez = e * 0.9, rock = (x, y) => (S.terrain[clamp(y, 0, N - 1) * N + clamp(x, 0, N - 1)] === T.ROCK ? 1 : 0), mat = material(C, S.air || '', paint, Q.fine), across = Math.ceil(N / SIDE), parts = new Map(), lifted = !!S.lift;
+  const N = S.N, e = Q.flat ? 0.5 : { low: 0.34, mid: 0.24, high: 0.172 }[Q.level] || 0.24, ez = e * 0.9, rock = (x, y) => (S.terrain[clamp(y, 0, N - 1) * N + clamp(x, 0, N - 1)] === T.ROCK ? 1 : 0), mat = material(C, S.air || '', paint, Q.fine), across = Math.ceil(N / SIDE), parts = new Map(), lifted = !!S.lift;
   // The map, softened: 1 in the middle of a wide field of rock, a half at its edge.
   const spline = (t) => [(1 - t) ** 3 / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (-3 * t * t * t + 3 * t * t + 3 * t + 1) / 6, t * t * t / 6];
   const inside = (x, y) => { const u = x - 0.5, v = y - 0.5, i = Math.floor(u), j = Math.floor(v), a = spline(u - i), b = spline(v - j); let s = 0; for (let q = 0; q < 4; q++) for (let p = 0; p < 4; p++) if (rock(i + p - 1, j + q - 1)) s += a[p] * b[q]; return s; }, broad = (x, y) => { let s = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) s += rock(x + i, y + j); return s / 25; }, wide = (x, y) => { const i = Math.floor(x - 0.5), j = Math.floor(y - 0.5), u = x - 0.5 - i, v = y - 0.5 - j; return (broad(i, j) * (1 - u) + broad(i + 1, j) * u) * (1 - v) + (broad(i, j + 1) * (1 - u) + broad(i + 1, j + 1) * u) * v; };

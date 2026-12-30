@@ -49,8 +49,8 @@ function album(T) {
   return { T, info, find, lists: [0, 1, 2, 3, 4, 5].map((i) => cells.map((c) => new THREE.Vector4(...c[i]))) };
 }
 
-function material(C, book, least = false) {
-  const { U, n, shade } = C, { T, info } = book, [LA, LB, SA, SB, TA, TB] = book.lists.map((l) => uniformArray(l, 'vec4')), mat = new THREE.MeshLambertNodeMaterial({ alphaTest: 0.42, shadowSide: THREE.DoubleSide }), grid = vec2(info.cols, info.rows), pad = 0.75 / T.cell;
+function material(C, book, least = false, flat = false) {
+  const { U, n } = C, shade = flat ? (c) => C.shade(c, false) : C.shade, { T, info } = book, [LA, LB, SA, SB, TA, TB] = book.lists.map((l) => uniformArray(l, 'vec4')), mat = new THREE.MeshLambertNodeMaterial({ alphaTest: 0.42, shadowSide: THREE.DoubleSide }), grid = vec2(info.cols, info.rows), pad = 0.75 / T.cell;
   const q = attribute('position', 'vec3'), put = attribute('iAt', 'vec4'), who = attribute('iWho', 'vec4'), more = attribute('iMore', 'vec4'), cell = int(who.x.add(0.5)), la = LA.element(cell), lb = LB.element(cell), sa = SA.element(cell), sb = SB.element(cell), ta = TA.element(cell), tb = TB.element(cell);
   const on = vec2(q.x.mul(0.5).add(0.5), float(0.5).sub(q.y.mul(0.5))), at = varying(lb.zw.add(clamp(on, pad, 1 - pad).div(grid))), deepTex = texture(T.light, lb.zw.add(clamp(on, 0.06, 0.94).div(grid))), relief = deepTex.level(Math.log2(T.cell / 9)).z.mul(1.7).sub(0.85);   // the big shape only: every leaf at its own depth would pull the picture into threads
   // Grown to size, moved by the wind, and tipped over when it is felled: always sideways to the eye.
@@ -68,8 +68,8 @@ function material(C, book, least = false) {
   // Deep in the wood the light stays in the crowns.
   const gloom = mix(float(1), smoothstep(-0.25, 1.75, low).mul(0.68).add(0.32), dense), sun = sun0.mul(mix(float(1), smoothstep(0.1, 1.5, low), dense.mul(0.62))), sky = sky0.mul(0.90).add(0.13).mul(gloom); /* leaves let light through and throw it at each other: no crown is ever black */
   const flown = (kind, g) => { const bare = U.bare.mul(bares), some = step(0.01, bare); return step(g, bare.mul(0.62).add(bare.mul(id).mul(0.12)).sub(0.001)).mul(some).mul(kind).add(some.mul(kind.oneMinus())).clamp(0, 1).oneMinus(); };
-  const px = at.mul(grid).mul(T.cell), lod = max(log2(max(length(dFdx(px)), length(dFdy(px)))), 0), solid = pic.a.mul(lod.mul(0.04).add(1)); /* the smaller pictures keep their cover by themselves: squeeze.js */ mat.opacityNode = solid.mul(flown(leaf, gap));
-  mat.colorNode = paint.mul(sun).mul(1.45); mat.normalNode = cameraViewMatrix.mul(vec4(SUN.x, SUN.y, SUN.z, 0)).xyz.normalize(); mat.aoNode = float(0); mat.emissiveNode = paint.mul(sky).mul(U.sky).mul(vec3(2.45, 2.36, 2.02)); mat.receivedShadowPositionNode = p.add(node(SUN).mul(reach));
+  const px = at.mul(grid).mul(T.cell), lod = flat ? float(0.6) : max(log2(max(length(dFdx(px)), length(dFdy(px)))), 0), solid = pic.a.mul(lod.mul(0.04).add(1)); /* the smaller pictures keep their cover by themselves: squeeze.js */ mat.opacityNode = solid.mul(flown(leaf, gap));
+  mat.colorNode = paint.mul(sun).mul(1.45); mat.normalNode = cameraViewMatrix.mul(vec4(SUN.x, SUN.y, SUN.z, 0)).xyz.normalize(); mat.aoNode = float(0); mat.daylight = U.sun; mat.emissiveNode = paint.mul(sky).mul(U.sky).mul(vec3(2.45, 2.36, 2.02)); mat.receivedShadowPositionNode = p.add(node(SUN).mul(reach));
   const dark = texture(T.shadow, at); mat.maskShadowNode = dark.r.mul(flown(smoothstep(0.35, 0.65, dark.g), n(at.mul(31)).g)).greaterThan(0.42);
   /** Another set of photographs, and how far the eye has turned away from where they were taken. */
   mat.userData.side = (k, set) => { const d = lookOf(EIGHTH * (1 + k)); way.look.value.copy(d); way.right.value.copy(across(d)); way.up.value.copy(upward(d)); book.lists[0].forEach((v, i) => { const l = set.looks[i]; if (l) { v.set(...l.at, l.w); book.lists[1][i].x = l.h; book.lists[1][i].y = l.deep; } }); pic.value = set.colour; light.value = deepTex.value = relief.value = set.light; };
@@ -98,7 +98,7 @@ export function createWoods(group, C, Q, air = '') {
   }, update(dist, yaw, span = 0) { arrive(); old.update(dist, yaw, all ? span : 0); /* with the round trees there, the flat ones are only bushes and reeds */ }, drop() { old.drop(); all?.drop(); } };
 }
 function createReliefs(group, C, Q, air = '') {
-  const T = bookOf(air), book = album(T), mat = material(C, book, Q.least), fine = sheet(Q.least ? 5 : { low: 12, mid: 18, high: 26 }[Q.level] || 18), coarse = sheet(Q.least ? 2 : { low: 3, mid: 5, high: 8 }[Q.level] || 5), beds = new Set(); let near = false, bare = false, tiny = false;
+  const T = bookOf(air), book = album(T), mat = material(C, book, Q.least, Q.flat), fine = sheet(Q.flat ? 3 : Q.least ? 5 : { low: 12, mid: 18, high: 26 }[Q.level] || 18), coarse = sheet(Q.least ? 2 : { low: 3, mid: 5, high: 8 }[Q.level] || 5), beds = new Set(); let near = false, bare = false, tiny = false;
   /** room for so many trees around a place; a second body holds the bare branches, seen only when leaves have fallen. */
   function bed(room, middle, radius, shadows = true) {
     const make = () => { const A = [4, 4, 4].map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(room * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; }), body = (g) => { const b = new THREE.InstancedBufferGeometry(); b.setIndex(g.index); b.setAttribute('position', g.attributes.position); ['iAt', 'iWho', 'iMore'].forEach((k, i) => b.setAttribute(k, A[i])); b.instanceCount = 0; b.boundingSphere = new THREE.Sphere(middle.clone(), radius); return b; }, g = [body(coarse), body(fine)], mesh = new THREE.Mesh(g[near ? 1 : 0], mat); mesh.name = 'tree'; mesh.layers.enable(1); /* seen in the water */ mesh.castShadow = shadows; mesh.receiveShadow = true; mesh.visible = false; group.add(mesh); return { A, g, mesh, /* only what is seen is drawn: the tree of a slot has a place of its own, and gaps are closed */ many: 0, place: new Int32Array(room).fill(-1), slot: new Int32Array(room) }; }, full = make(), wood = make();

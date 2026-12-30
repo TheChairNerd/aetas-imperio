@@ -1,7 +1,7 @@
 // Little pictures of the lands: made by the game's own generator from the same seed, so what one sees is what one gets.
 import { generate, sizeFor, readLand, T, K } from '../sim/map.js';
 import { seated, MOST } from '../sim/seats.js';
-import { TEAM_CSS } from '../view/shared.js';
+import { TEAM_CSS } from './colours.js';
 
 export const GROUND = { [T.GRASS]: [104, 128, 58], [T.MEADOW]: [124, 146, 66], [T.ROCK]: [128, 124, 116], [T.RIVER]: [52, 96, 138], [T.LAKE]: [40, 78, 122], [T.DEEP]: [22, 47, 90], [T.FORD]: [122, 142, 138], [T.SAND]: [186, 166, 116], [T.MARSH]: [86, 94, 66], [T.REEDS]: [82, 122, 98] };
 export const GOODS = { [K.TREE]: [48, 80, 36], [K.BERRY]: [190, 60, 80], [K.STONE]: [206, 202, 194], [K.SILVER]: [250, 200, 60], [K.FISH]: [186, 240, 248] };

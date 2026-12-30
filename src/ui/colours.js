@@ -1,0 +1,2 @@
+// The colours of the sixteen seats, for pages: without the picture machine, so that a page that only shows a map or a list stays light. -2: the horde of a game type (src/sim/own.js).
+export const TEAM_CSS = ['#4f8df0', '#e4574c', '#f0bf47', '#4cbd76', '#a871dd', '#f29a55', '#55c6d3', '#e9e6dc', '#ffa9e0', '#6d7380', '#bdf04e', '#a9d8ff', '#a8764c', '#b83a80', '#4a55c8', '#ee4fc6']; TEAM_CSS[-2] = '#5d5a66';

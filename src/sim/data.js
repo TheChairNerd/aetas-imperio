@@ -21,8 +21,8 @@ export const VS = {
   bow: { foot: 1.6, guard: 1.6, build: 0.2, engine: 0.35 }, skirm: { bow: 2.7, gun: 2.1, mount: 2.2, guard: 1.7, foot: 0.8, heavy: 0.6, build: 0.2, engine: 0.3 },
   mount: { foot: 1.4, guard: 1.3, build: 0.25, engine: 0.45 }, gun: { foot: 1.7, guard: 1.6, build: 0.5, engine: 0.6 },
   rider: { bow: 1.5, skirm: 1.5, gun: 1.3, friar: 2.5, engine: 2.0, folk: 1.4, build: 0.5 }, heavy: { bow: 1.4, skirm: 1.4, gun: 1.3, foot: 1.3, engine: 1.6, build: 0.6 }, camel: { rider: 2.1, heavy: 2.1, mount: 1.9, camel: 1.7, build: 0.5 },
-  bolt: { foot: 1.4, guard: 1.4, bow: 1.2, build: 0.3, engine: 0.6 }, ram: { build: 9, engine: 1.2, '*': 0.3 }, mango: { build: 1.1, engine: 1.7 }, stone: { build: 4.5, '*': 0.8 }, cannon: { build: 4.2, engine: 2.4, ship: 2, burner: 2 }, blast: { build: 11, '*': 0.8 },
-  folk: { build: 0.6 }, build: { ship: 1.3 }, ship: { build: 0.7, burner: 0.7, burster: 1.3 }, burner: { ship: 2.6, boat: 2.6, cart: 2, cannon: 2.2, build: 0.6 }, burster: { build: 3, burner: 1.5 },
+  bolt: { foot: 1.4, guard: 1.4, bow: 1.2, build: 0.3, engine: 0.6 }, ram: { build: 9, engine: 1.2, '*': 0.3 }, mango: { build: 1.1, engine: 1.7 }, stone: { build: 4.5, '*': 0.8 }, cannon: { build: 4.2, engine: 2.4, ship: 2, burner: 2 }, blast: { build: 18, '*': 0.8 },
+  folk: { build: 0.6 }, build: { ship: 1.3 }, fort: { ship: 1.3 }, ship: { build: 0.7, burner: 0.7, burster: 1.3 }, burner: { ship: 2.6, boat: 2.6, cart: 2, cannon: 2.2, build: 0.6 }, burster: { build: 3, burner: 1.5 },
   friar: {}, cart: {}, crown: {}, boat: {}, beast: {}, engine: {},
 };
 /** How much harder class a hits thing d. */
@@ -100,7 +100,7 @@ export const BUILDINGS = {
   college: B('University', 4, 3, 1100, [0, 200, 0, 0], 46, { techs: ['lead', 'mortar', 'walls2', 'towers2', 'loops', 'crane', 'pits', 'powder', 'pillars', 'towers3', 'winches', 'heated', 'gunworks'] }),
   harbour: B('Dock', 3, 1, 1000, [0, 150, 0, 0], 34, { shore: true, drop: [0], trains: ['fishboat', 'cog', 'tradecog', 'galley', 'fireboat', 'demoship', 'gunship'], techs: ['ship2', 'ship3', 'burner1', 'burner2', 'demo1', 'demo2', 'nets', 'hulls', 'slips', 'wrights'] }),
   fishtrap: B('Fish Trap', 1, 2, 60, [0, 100, 0, 0], 34, { afloat: true, melee: 0, pierce: 0 }),
-  keep: B('Castle', 4, 3, 2900, [0, 0, 600, 0], 140, { pop: 20, atk: 9, range: 8, rate: 1.6, min: 0.6, volley: 3, sight: 11, warm: 10, melee: 6, pierce: 11, room: 20, trains: ['own', 'petard', 'stonecaster'], techs: ['elite', 'lore', 'hoards', 'sapping', 'drill'] }),
+  keep: B('Castle', 4, 3, 4000, [0, 0, 600, 0], 140, { pop: 20, atk: 11, range: 8, rate: 1.6, min: 0.6, volley: 4, sight: 11, warm: 10, melee: 8, pierce: 12, room: 20, /* it keeps up with the times by itself: see AGED in sim.js */ aged: true, shot: 'fort', fires: ['build', 'bullet', 'bullet', 'rocket', 'plasma'], trains: ['own', 'petard', 'stonecaster'], techs: ['elite', 'lore', 'hoards', 'sapping', 'drill'] }),
   beacon: B('Wonder', 5, 4, 3000, [800, 800, 800, 800], 280, { beacon: true, warm: 14, sight: 14 }),
 };
 export const BUILD_ORDER = ['cottage', 'field', 'granary', 'sawpit', 'delving', 'harbour', 'yard', 'butts', 'stable', 'forge', 'market', 'workyard', 'abbey', 'college', 'rail', 'outpost', 'palisade', 'picket', 'tower', 'wall', 'gate', 'guntower', 'hall', 'keep', 'plant', 'airfield', 'lab', 'missiles', 'beacon', 'fishtrap'];

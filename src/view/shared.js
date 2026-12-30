@@ -1,9 +1,10 @@
 // What every material of the match shares: the time, the season, the veil over unseen land, and one tileable noise picture.
 import * as THREE from 'three/webgpu';
-import { uniform, texture, positionWorld, normalWorld, vec2, vec3, vec4, float, mix, smoothstep, max, abs, length } from 'three/tsl';
+import { uniform, texture, positionWorld, normalWorld, vec2, vec3, vec4, float, mix, smoothstep, max, abs, length, varying } from 'three/tsl';
+import { outward } from './flat.js';
 
 export const TEAM = ['#2f5fae', '#b3332a', '#d29a2c', '#2f8a52', '#7a4aa8', '#cf6c2a', '#2f95a3', '#cfcabd', '#ec8fce', '#26282d', '#a8d83a', '#8ec4f2', '#6a4022', '#7a1550', '#1b2068', '#cb2ba6'].map((c) => new THREE.Color(c));
-export const TEAM_CSS = ['#4f8df0', '#e4574c', '#f0bf47', '#4cbd76', '#a871dd', '#f29a55', '#55c6d3', '#e9e6dc', '#ffa9e0', '#6d7380', '#bdf04e', '#a9d8ff', '#a8764c', '#b83a80', '#4a55c8', '#ee4fc6'];
+/** The horde of a game type belongs to nobody: it is as dark as the night. */ TEAM[-2] = new THREE.Color('#1c1a22'); export { TEAM_CSS } from '../ui/colours.js';
 
 let noiseTex = null;
 /** r = soft clouds, g = fine grain, b = cracks between cells, a = middle size. Repeats without a seam. */
@@ -22,7 +23,7 @@ export function noisePicture() {
 /** Takes the poison out of a green: grass and leaves are olive in life, never emerald. keep: how much of the old colour stays */
 export const tame = (c, keep = 0.6) => { const v = vec3(c); return mix(vec3(v.dot(vec3(0.30, 0.59, 0.11))).mul(vec3(0.99, 1.06, 0.50)), v, keep); };
 
-export function createShared(N, clouds = false, least = false) {
+export function createShared(N, clouds = false, least = false, flat = false) {
   const U = { time: uniform(0), snow: uniform(0), ice: uniform(0), autumn: uniform(0), bare: uniform(0), lush: uniform(0.6), bloom: uniform(0), grow: uniform(0.5), size: uniform(N), sky: uniform(new THREE.Color(0.35, 0.4, 0.45)), sun: uniform(new THREE.Color(1, 0.9, 0.7)),
     // what the pointer is over, and what was just ordered: a place on the land (x, z), how wide, and how strong; then its colour and the height of its foot
     over: uniform(new THREE.Vector4(0, 0, 1, 0)), overC: uniform(new THREE.Vector4(1, 1, 1, 0)), aim: uniform(new THREE.Vector4(0, 0, 1, 0)), aimC: uniform(new THREE.Vector4(1, 1, 1, 0)) };
@@ -37,5 +38,11 @@ export function createShared(N, clouds = false, least = false) {
   const shade = (raw) => { const c0 = drift(raw), c = lit(lit(c0, U.over, U.overC), U.aim, U.aimC), v = veil(), dim = vec3(c).dot(vec3(0.3, 0.59, 0.11)); return mix(vec3(0.012, 0.014, 0.018), mix(vec3(dim).mul(vec3(0.42, 0.45, 0.52)), vec3(c), smoothstep(0.45, 0.95, v)), smoothstep(0.0, 0.42, v)); };
   /** Lays snow on whatever faces the sky. */
   const snowed = (c, k = 1, sharp = 0.35, up = normalWorld.y) => { const m = least ? float(0.5) : n(positionWorld.xz.mul(0.23)).a, lie = smoothstep(float(0.98).sub(U.snow.mul(0.95)), float(0.98).sub(U.snow.mul(0.95)).add(sharp), float(up).mul(0.72).add(m.mul(0.42))); return mix(vec3(c), mix(vec3(0.34, 0.41, 0.54), vec3(0.58, 0.63, 0.71), smoothstep(0.25, 0.7, m)), lie.mul(k).mul(smoothstep(0.02, 0.42, up)).mul(m.mul(0.35).add(0.74)).mul(smoothstep(0.02, 0.2, U.snow))); };
-  return { N, U, seen, veilTex, n, noise, veil, shade, snowed };
+  if (!flat) return { N, U, seen, veilTex, n, calm: n, noise, veil, shade, snowed };
+  // Without shading (flat.js) all of this is worked out at the corners, and the pixels only mix: how far a place is seen, what is lit up, where snow lies.
+  const seenAt = smoothstep(0.02, 1, texture(veilTex, positionWorld.xz.div(U.size)).r), both = vec2(smoothstep(0.45, 0.95, seenAt), smoothstep(0.0, 0.42, seenAt)), corners = varying(both), near = (at, col) => { const d = abs(positionWorld.xz.sub(at.xy)), far = at.z.lessThan(0).select(max(d.x, d.y).div(at.z.abs()), length(d).div(at.z.abs())); return col.xyz.mul(smoothstep(1.12, 0.86, far).mul(at.w).mul(smoothstep(0.03, 0.30, positionWorld.y.sub(col.w)).mul(0.85).add(0.15)).mul(1.5)); }, glow = varying(near(U.over, U.overC).add(near(U.aim, U.aimC)));
+  /** lit: can it be lit up? wide: it has so few corners that every pixel has to ask, as the sea does. */
+  const dyed = (raw, lit = true, wide = false) => { const look = wide ? both : corners; let c = vec3(raw); if (lit) c = c.mul(glow.add(1)).add(glow.mul(0.036)); return mix(vec3(0.012, 0.014, 0.018), mix(vec3(c.dot(vec3(0.3, 0.59, 0.11))).mul(vec3(0.42, 0.45, 0.52)), c, look.x), look.y); };
+  const lies = (up) => smoothstep(float(0.98).sub(U.snow.mul(0.95)), float(1.33).sub(U.snow.mul(0.95)), float(up).mul(0.72).add(0.23)).mul(smoothstep(0.02, 0.42, up)).mul(0.92).mul(smoothstep(0.02, 0.2, U.snow)), usual = varying(lies(outward.y));
+  return { N, U, seen, veilTex, n, /** Where a grain is not worth a look at a picture. */ calm: () => vec4(0.42), noise, veil: () => varying(seenAt), shade: dyed, snowed: (c, k = 1, sharp = 0.35, up = null) => mix(vec3(c), vec3(0.50, 0.55, 0.64), (up === null ? usual : lies(up)).mul(k)) };
 }

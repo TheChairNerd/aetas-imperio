@@ -3,7 +3,8 @@
 import { at } from '../files.js';
 import * as THREE from 'three/webgpu';
 import { TEX, people, exactly } from './textures.js';
-import { Fn, If, attribute, texture, varyingProperty, positionLocal, positionWorld, transformNormalToView, vec3, vec2, float, mix, step, sin, cos, abs, max, min, fract, sign, smoothstep, exp, uv, cross, varying } from 'three/tsl';
+import { daylight } from './flat.js';
+import { Fn, If, attribute, texture, varyingProperty, positionLocal, positionWorld, transformNormalToView, normalGeometry, vec4, vec3, vec2, float, mix, step, sin, cos, abs, max, min, fract, sign, smoothstep, exp, uv, cross, varying } from 'three/tsl';
 
 export const POSE = { idle: 0, walk: 1, hit: 2, shoot: 3, work: 4, die: 5, lie: 6 }, TEAM_PAINT = 2.35;
 const SHOOTS = new Set(['fowler', 'horsebow', 'gunner', 'skirmisher', 'mangonel', 'bombard', 'gunship', 'galley', 'boltcart', 'stonecaster', 'own_vessany', 'own_quenlow', 'own_oyuun', 'own_tirrash', 'own_ombari', 'trooper', 'grenadier', 'marksman', 'fieldgun', 'carrier', 'flyer', 'bomber', 'ironclad', 'submarine', 'tank', 'rover', 'charger.1', 'charger.2', 'charger.3', 'raider.1', 'raider.2', 'raider.3']);
@@ -61,6 +62,10 @@ export function createTroops(scene, CX, bases) {
       } else If(fall.greaterThan(0.001), () => { const g = fall.mul(engine ? 0.35 : 1.45).mul(step(0.5, fract(A.z.mul(7))).mul(2).sub(1)), c = cos(g), s = sin(g), rot = (v) => vec3(v.x.mul(c).sub(v.y.mul(s)), v.x.mul(s).add(v.y.mul(c)), v.z); p.assign(rot(p)); ex.assign(rot(ex)); ey.assign(rot(ey)); p.y.addAssign(fall.mul(0.1).sub(is(6).select(0, max(t.sub(2.5), 0).mul(0.22)))); });
       const c = cos(P.w), s = sin(P.w), yaw = (v) => vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); vX.assign(yaw(ex)); vY.assign(yaw(ey)); return yaw(p).mul(0.88).add(P.xyz);
     })();
+    if (!WAY) { // without shading: its paint, and the light its corners take
+      const layer = varying(paint.w), skin = texture(FOLK, uv()).depth(layer.add(0.5).toInt()), own = varying(vec4(mix(vec3(1.22, 1.0, 0.74), vec3(1.10, 1.0, 0.88), fract(A.z.mul(41.7))), fract(A.z.mul(17.31)).mul(0.42).add(0.80))), fur = beast ? mix(vec3(skin.rgb.dot(vec3(0.3, 0.59, 0.11))).mul(own.xyz), skin.rgb, 0.38).mul(own.w) : skin.rgb; const o = normalGeometry; mat.daylight = daylight(vX.mul(o.x).add(vY.mul(o.y)).add(cross(vX, vY).mul(o.z)).normalize());
+      mat.colorNode = shade(mix(fur, skin.rgb.mul(varying(paint.xyz)).mul(TEAM_PAINT), skin.a).mul(1.22)); return mat;
+    }
     // rgb = paint with the shade of its hollows, a = how much of it is the player's colour; rgb = where the spot faces, a = metal, or glow at the very top
     const layer = varying(paint.w).add(0.5).toInt(), skin = texture(FOLK, uv()).depth(layer), way = exactly(WAY, uv(), layer).toVar(), n = way.xyz.mul(2).sub(1), N = vX.mul(n.x).add(vY.mul(n.y)).add(cross(vX, vY).mul(n.z)).normalize(), metal = smoothstep(0.1, 0.4, way.a), glow = smoothstep(0.75, 0.95, way.a);
     // No two animals wear the same coat: some darker, some greyer; backs are dark, bellies pale.
@@ -70,7 +75,7 @@ export function createTroops(scene, CX, bases) {
   }
   const mats = new Map(), dress = (kind, sheet) => { const k = kind + sheet; if (!mats.has(k)) mats.set(k, material(kind, TEX[sheet])); return mats.get(k); };
   /** What is under water and seen all the same, by its own side or by those who hear it: pale and blue, with the water before it. */
-  const drowned = (kind, sheet) => { const k = kind + sheet + '~'; if (!mats.has(k)) { const m = material(kind, TEX[sheet]), d = smoothstep(0.02, -0.55, positionWorld.y.add(0.2)); m.transparent = true; m.opacityNode = mix(float(0.95), float(0.46), d); m.colorNode = mix(m.colorNode, vec3(0.05, 0.24, 0.34), d.mul(0.62)); m.emissiveNode = m.emissiveNode.mul(d.oneMinus()).add(vec3(0.004, 0.030, 0.045).mul(d)); mats.set(k, m); } return mats.get(k); };
+  const drowned = (kind, sheet) => { const k = kind + sheet + '~'; if (!mats.has(k)) { const m = material(kind, TEX[sheet]), d = smoothstep(0.02, -0.55, positionWorld.y.add(0.2)); m.transparent = true; m.opacityNode = mix(float(0.95), float(0.46), d); m.colorNode = mix(m.colorNode, vec3(0.05, 0.24, 0.34), d.mul(0.62)); m.emissiveNode = (m.emissiveNode || float(0)).mul(d.oneMinus()).add(vec3(0.004, 0.030, 0.045).mul(d)); mats.set(k, m); } return mats.get(k); };
   /** The figure for a name such as hewer.2 or settler.6f: itself, else the next one below it, else the kind it comes from. */
   function find(type) {
     if (!TEX.figures || !TEX.folk) return { name: null, late: true }; /* the street of the menus stands before its people have come */ const F = TEX.figures, [k, v = ''] = type.split('.'), f = v.endsWith('f') ? 'f' : ''; let late = false; const ok = (n) => { if (!F[n]) return false; if (sheetReady(F[n].sheet)) return true; late = true; return false; }; let n = parseInt(v, 10) || 0; const n0 = n; let r = v && !n && v !== 'f' && ok(type) ? type : null;

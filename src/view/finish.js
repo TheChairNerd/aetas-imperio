@@ -25,7 +25,9 @@ const softness = (at) => smoothstep(LOOK.calm, 0.52, at.y.sub(0.5).abs()).mul(LO
  *  on a table it is, 0..1. */
 export function createFinish(renderer, Q) {
   renderer.library.addToneMapping(graded, THREE.CustomToneMapping); renderer.toneMapping = THREE.CustomToneMapping;
-  const plain = { show(scene, camera) { renderer.render(scene, camera); }, ready: (scene, camera) => renderer.compileAsync(scene, camera), fit() {} }; if (Q.level === 'low' || !Q.glow) return plain;
+  // A match in the simplest graphics finishes its colours by itself (flat.js): nothing is left to do, and it is drawn straight on the screen.
+  const straight = (scene) => { if (!Q.flat) return; const on = !!scene.userData.flat; renderer.toneMapping = on ? THREE.NoToneMapping : THREE.CustomToneMapping; renderer.outputColorSpace = on ? THREE.LinearSRGBColorSpace : THREE.SRGBColorSpace; };
+  const plain = { show(scene, camera) { straight(scene); renderer.render(scene, camera); }, ready: (scene, camera) => { straight(scene); return renderer.compileAsync(scene, camera); }, fit() {} }; if (Q.level === 'low' || !Q.glow) return plain;
   const make = (samples = 0, depth = false) => { const t = new THREE.RenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, colorSpace: THREE.LinearSRGBColorSpace, samples, depthBuffer: depth, resolveDepthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); return t; };
   const full = make(Q.msaa ? 4 : 0, true), STEPS = 5, small = Array.from({ length: STEPS }, () => make()), wide = Array.from({ length: STEPS - 1 }, () => make()), texel = [full, ...small].map(() => uniform(new THREE.Vector2())), pass = (node) => { const m = new THREE.NodeMaterial(); m.fragmentNode = node; m.depthTest = m.depthWrite = false; return new THREE.QuadMesh(m); };
   // The first step takes sixteen dots together and keeps what is bright; single sparks count for little, so that nothing flickers.

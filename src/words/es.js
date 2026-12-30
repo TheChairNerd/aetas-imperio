@@ -787,8 +787,10 @@ The land|El terreno
 Back|Atrás
 By itself ({})|Automática ({1})
 By itself|Automática
-lightest|mínima
-Lightest|Mínima
+simplest|mínima
+Simplest|Mínima
+lightest|muy ligera
+Lightest|Muy ligera
 light|ligera
 fine|fina
 richest|máxima
@@ -830,10 +832,16 @@ Leave, my realm stands still|Salir, mi reino queda quieto
 Your realm can stand still until you come back: the first page has a button for that. Or you resign, and your realm is gone.|Tu reino puede quedarse quieto hasta que vuelvas: la primera página tiene un botón para eso. O te rindes, y tu reino desaparece.
 Graphics|Gráficos
 Miniature look|Aspecto de maqueta
+Names over buildings|Nombres sobre los edificios
+Mouse at the edge moves the view|El ratón en el borde mueve la vista
+On|Activado
+Hide the names of the buildings|Ocultar los nombres de los edificios
+Show the names of the buildings|Mostrar los nombres de los edificios
 A little|Un poco
 Strong|Fuerte
 From Fine on|A partir de Fina
-Graphics: Lightest|Gráficos: mínima
+Graphics: Simplest|Gráficos: mínima
+Graphics: Lightest|Gráficos: muy ligera
 Graphics: Light|Gráficos: ligera
 Graphics: Fine|Gráficos: fina
 Graphics: Richest|Gráficos: máxima
@@ -859,6 +867,16 @@ Order|Dar órdenes
 Get in|Entrar
 Build|Construir
 What is it?|¿Qué es eso?
+Chime|Aviso
+the button with the pin marks a place for your allies, or for everybody. Allied computers send their soldiers there.|el botón del marcador señala un lugar para tus aliados o para todos. Las computadoras aliadas mandan allí a sus soldados.
+Mark a place|Marca un lugar
+Tap the land or the map: a bell rings for the others and shows them the spot.|Toca el terreno o el mapa: suena una campana para los demás y les muestra el sitio.
+Mark a place for the others ( G )|Marcar un lugar para los demás ( G )
+{} marks a place for you|{1} marca un lugar para ti
+{} marks a place for everybody|{1} marca un lugar para todos
+{} marks a place for their allies|{1} marca un lugar para sus aliados
+{} is on the way with {} soldiers|{1} va en camino con {2} soldados
+{} has no soldiers to spare|{1} no tiene soldados disponibles
 With a mouse|Con el ratón
 Keys|Teclas
 drag with one finger; two fingers move, zoom and turn the view.|arrastra con un dedo; con dos dedos mueves, acercas y giras la vista.
@@ -871,7 +889,7 @@ hold a finger on any button to read about it.|mantén el dedo sobre cualquier bo
 left button, or drag a box.|botón izquierdo, o arrastra un recuadro.
 right button. Shift adds to what is already ordered, Alt sends them inside.|botón derecho. Shift añade la orden a las que ya hay, Alt los manda adentro.
 arrow keys, the edge of the screen, or hold the wheel; roll it to zoom.|flechas, el borde de la pantalla o mantén la rueda; gírala para acercar.
-letters press the buttons on the right, Tab turns the page. H Town Center, . idle villager, , army, Ctrl and 1 to 9 make a group, space goes to the last news, Delete dismisses.|las letras pulsan los botones de la derecha, Tab pasa la página. H Centro Urbano, . aldeano ocioso, , ejército, Ctrl y 1 a 9 forman un grupo, espacio va a la última noticia, Supr despide.
+letters press the buttons on the right, Tab turns the page. H Town Center, . idle villager, , army, Ctrl and 1 to 9 make a group, space goes to the last news, Delete dismisses. G marks a place for the others, N shows the names of the buildings.|las letras pulsan los botones de la derecha, Tab pasa la página. H Centro Urbano, . aldeano ocioso, , ejército, Ctrl y 1 a 9 forman un grupo, espacio va a la última noticia, Supr despide. G marca un lugar para los demás, N muestra los nombres de los edificios.
 Getting going|Para empezar
 Keep the Town Center training villagers. Sheep, berries, deer and boar feed you first, then farms. Put a Lumber Camp by the wood and a Mining Camp by gold and stone, and build Houses before you need them. Two different buildings of your present age open the way to the next one, from the first timber huts to the space age. Farms want a Mill first, a stable wants a Barracks: a tile with a lock says what is missing when you tap it.|Que el Centro Urbano no deje de entrenar aldeanos. Primero te alimentan ovejas, bayas, ciervos y jabalíes; después, las granjas. Pon un Campamento Maderero junto al bosque y un Campamento Minero junto al oro y la piedra, y construye Casas antes de necesitarlas. Dos edificios distintos de tu edad abren el camino a la siguiente, desde las primeras chozas de madera hasta la era espacial. Las granjas piden antes un Molino, el establo pide un Cuartel: un botón con candado te dice qué falta cuando lo tocas.
 Governments|Gobiernos
@@ -2291,9 +2309,50 @@ Organ pipe cactus|Cactus órgano
 Flowering agave|Agave en flor
 Player {}|Jugador {1}
 The wild|La naturaleza
+## own rules on the screen of a match
+You cannot pay for it yet.|Todavía no puedes pagarlo.
+Not ready yet.|Aún no está listo.
+It has been used up.|Ya está gastado.
+Its time has not come yet.|Todavía no ha llegado su momento.
+It asks for a place on the land.|Pide un lugar en el mapa.
+Rules of this match|Reglas de esta partida
+Examples|Ejemplos
+All together|Todos juntos
+More kinds of game|Más tipos de partida
+More, or your own|Más, o el tuyo
+Read the rules|Leer las reglas
+Your own|Tuyos
+yours, checked|tuyo, comprobado
+yours, not checked yet|tuyo, aún sin comprobar
+Make your own kind of game in the rules workshop: with blocks that read like sentences, or with the help of an AI.|Crea tu propio tipo de partida en el taller de reglas: con piezas que se leen como frases, o con la ayuda de una IA.
+To the rules workshop|Ir al taller de reglas
+Made by {}|Hecho por {1}
+Rules of their own|Con reglas propias
+This device does not have that kind of game.|Este dispositivo no tiene ese tipo de partida.
+Keep it on this device|Guardarlo en este dispositivo
+It is on your shelf now|Ya está en tu estante
+There is no room left on this device|No queda sitio en este dispositivo
+they did what the rules asked for.|cumplieron lo que pedían las reglas.
+nobody else is left.|no queda nadie más.
+You did what the rules of this match asked for.|Cumpliste lo que pedían las reglas de esta partida.
+The others did what the rules of this match asked for.|Los demás cumplieron lo que pedían las reglas de esta partida.
+Nobody else is left.|No queda nadie más.
+Your side has fallen.|Tu bando ha caído.
+Tap the counters at the top to read all rules.|Toca los contadores de arriba para leer todas las reglas.
+All rules are in the menu.|Todas las reglas están en el menú.
+Tap the place on the land where it should happen.|Toca el lugar del mapa donde debe ocurrir.
+The horde is coming!|¡Viene la horda!
+The horde|La horda
+{}: they come to help you|{1}: vienen a ayudarte
+{} gets help|{1} recibe ayuda
+There is fighting for {}|Se lucha por {1}
+Nobody holds {} any more|Ya nadie ocupa {1}
+You hold {}|Ocupas {1}
+{} holds {}|{1} ocupa {2}
+a place|un lugar
 `;
 const and = (last) => (/^h?i(?!e)/i.test(last) ? ' e ' : ' y '), es = table([HOUSE, STUDIES, PAGES, MATCH, FRIENDS, TALE].join('\n'), and);
 for (const [k, text] of Object.entries(SPOKEN)) if (LINES[k]) es.exact.set(LINES[k][1], text);
 /** Further lines, for names that only one version of the game has. */
-export const more = (text) => { for (const [k, v] of table(text, and).exact) if (!es.exact.has(k)) es.exact.set(k, v); };
+export const more = (text) => { const t = table(text, and); for (const [k, v] of t.exact) if (!es.exact.has(k)) es.exact.set(k, v); for (const f of t.forms) if (!es.forms.some((g) => g[2] === f[2])) { const says = (q) => q[2].length - q[2].split('{}').length * 2, i = es.forms.findIndex((g) => says(g) < says(f)); es.forms.splice(i < 0 ? es.forms.length : i, 0, f); } };
 export default es;

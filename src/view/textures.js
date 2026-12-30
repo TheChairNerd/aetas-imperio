@@ -48,8 +48,10 @@ async function picture({ parts, w, h, layers }, { colour = false, wrap = false, 
   } else if (layers > 1) { t = new THREE.DataArrayTexture(join(parts), w, h, layers); t.format = THREE.RGBAFormat; t.generateMipmaps = mips; } else { t = new THREE.DataTexture(parts[0], w, h); if (cut) { t.mipmaps = await helped({ job: { px: parts[0], w, h, layers: 1, colour, cut, kind: '' } }); t.generateMipmaps = false; } else t.generateMipmaps = mips; }
   t.wrapS = t.wrapT = wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = sharp; if (colour) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return lean(t);
 }
+/** What stands in for the pictures of facings that the simplest graphics do without. */
+const EVEN = vec4(0.5, 0.5, 0.5, 0.5);
 /** Looks at an exact picture: all four numbers, wherever they lie. layer: which leaf of a book. how: what else is to be done to every look, such as its slope (grad). */
-export function exactly(T, where, layer = null, how = (look) => look) { const n = T.userData.pair, look = (k) => how(layer !== null || n ? texture(T, where).depth(layer === null ? int(k * n) : k ? layer.add(k * n) : layer) : texture(T, where)); return n ? vec4(look(0).rg, look(1).rg) : look(0); }
+export function exactly(T, where, layer = null, how = (look) => look) { if (!T) return EVEN; const n = T.userData.pair, look = (k) => how(layer !== null || n ? texture(T, where).depth(layer === null ? int(k * n) : k ? layer.add(k * n) : layer) : texture(T, where)); return n ? vec4(look(0).rg, look(1).rg) : look(0); }
 const plain = (q, format = THREE.RGBAFormat, mips = true) => { const t = new THREE.DataTexture(q.parts[0], q.w, q.h, format); t.magFilter = THREE.LinearFilter; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.generateMipmaps = mips; t.needsUpdate = true; return lean(t); };
 
 const soils = async (W, fine) => { const [a, b] = await cooked('soils', ['ground.webp', 'ground-n.webp'], W), o = { wrap: true, sharp: 8 }; return Promise.all([picture(a, { ...o, colour: true }), fine ? picture(b, { ...o, exact: true }) : null]); };
@@ -57,11 +59,11 @@ const strip = async (file, W, colour) => { const [q] = await cooked('strip', [fi
 const plants = async (W) => { const [q] = await cooked('plain', ['plants.webp'], W); return picture(q, { colour: true, cut: 100 }); };
 const billows = async (W) => { const [q] = await cooked('billows', ['smoke.webp'], W); return plain(q); };
 /** Stone (tools/art/rock.py) and the wall of a cliff from its rim down to its foot (tools/art/crags/pack.py): colour around middle grey; slope and depth. */
-const rocks = async (W) => { const list = await cooked('plain', ['cliff.webp', 'cliff-n.webp', 'crag.webp', 'crag-n.webp'], [W, W, W * 4, W * 4]); return Promise.all(list.map((q, k) => picture(q, { colour: !(k & 1), wrap: true, sharp: 8, exact: !!(k & 1) }))); };
+const rocks = async (W) => { const list = await cooked('plain', ['cliff.webp', 'cliff-n.webp', 'crag.webp', 'crag-n.webp'], [W, W, W * 4, W * 4]); return Promise.all(list.map((q, k) => (k & 1 && TEX.flat ? null : picture(q, { colour: !(k & 1), wrap: true, sharp: 8, exact: !!(k & 1) })))); };
 /** Lace and bubbles of foam, and the net of light on the floor of shallow water (tools/art/sea.py). */
 const sea = async (W) => { const [q] = await cooked('plain', ['sea.webp'], W), t = plain(q); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 /** The people, animals and ships: [paint, facing], one leaf a figure (sheets.js). */
-export async function people(name, W, cols) { const list = await cooked('people', ['', '-n', '-m'].map((f) => name + f + '.webp'), W * cols, { cols }); return Promise.all(list.map((q, k) => picture(q, { colour: !k, exact: !!k }))); }
+export async function people(name, W, cols) { const list = await cooked('people', ['', '-n', '-m'].map((f) => name + f + '.webp'), W * cols, { cols }); return Promise.all(list.map((q, k) => (k && TEX.flat ? null : picture(q, { colour: !k, exact: !!k })))); }
 /** The grown and photographed trees (tools/art/grow.cjs, woods.py, woodpack.py): their own colour + cut-out; sun, sky, depth and leaf or wood; what the sun sees of them. */
 async function woods(cell, set = 'woods') {
   const info = await (await fetch(at(`models/${set}.json`))).json(), [c, l, s] = await cooked('relief', ['', '-l', '-m', '-s'].map((f) => set + f + '.webp'), cell * info.cols), small = plain(s, THREE.RGFormat); small.anisotropy = 4;
@@ -89,10 +91,10 @@ function bodies(info) {
   const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer, geo = {};
   for (const [name, p] of Object.entries(info.pieces)) { const g = geo[name] = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(bytes(p.pos)), (v) => v / 8192), 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(new Uint16Array(bytes(p.uv)), (v, i) => (i & 1 ? 1 - v / 65535 : v / 65535)), 2)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(p.tri)), 1)); g.computeVertexNormals(); g.computeBoundingSphere(); } return geo;
 }
-async function ores(W) { const info = await (await fetch(at('models/ore.json'))).json(), geo = bodies(info), list = await cooked('three', ['ore.webp'], W * info.cols), [colour, normal, mask] = await Promise.all(list.map((q, k) => picture(q, { colour: !k, exact: k === 1 }))); return { geo, colour, normal, mask }; }
+async function ores(W) { const info = await (await fetch(at('models/ore.json'))).json(), geo = bodies(info), list = await cooked('three', ['ore.webp'], W * info.cols), [colour, normal, mask] = await Promise.all(list.map((q, k) => (k === 1 && TEX.flat ? null : picture(q, { colour: !k, exact: k === 1 })))); return { geo, colour, normal, mask }; }
 /** Stones, rock faces, the arch and the waterfall (tools/art/wildstone.py, wildpack.py): fetched when the first of them is wanted. Paint around middle grey, facing, open sky. */
 let wild = null; export const loadNature = () => (wild ||= (async () => {
-  const W = TEX.least ? 512 : TEX.big > 512 ? 2048 : 1024, [info, [c, n, s]] = await Promise.all([fetch(at('models/nature.json')).then((r) => r.json()), cooked('plain', ['nature.webp', 'nature-n.webp', 'nature-s.webp'], [W, W, W / 2])]), [colour, normal, sky] = await Promise.all([picture(c, { colour: true, sharp: 8 }), picture(n, { exact: true, sharp: 8 }), picture(s)]); return (TEX.nature = { geo: bodies(info), pieces: info.pieces, colour, normal, sky });
+  const W = TEX.least ? 512 : TEX.big > 512 ? 2048 : 1024, [info, [c, n, s]] = await Promise.all([fetch(at('models/nature.json')).then((r) => r.json()), cooked('plain', ['nature.webp', 'nature-n.webp', 'nature-s.webp'], [W, W, W / 2])]), [colour, normal, sky] = await Promise.all([picture(c, { colour: true, sharp: 8 }), TEX.flat ? null : picture(n, { exact: true, sharp: 8 }), picture(s)]); return (TEX.nature = { geo: bodies(info), pieces: info.pieces, colour, normal, sky });
 })().catch((e) => { wild = null; throw e; }));
 /** Single plants out of the albums of all climates, in one book of their own. names: [album, tree] */
 export async function plantBook(names) {
@@ -121,7 +123,7 @@ export async function loadWoods(air, since = Promise.resolve()) {
   await Promise.all([books.has(own) ? null : get(own).catch((e) => { console.warn('No plants for ' + air, e.message); if (own === 'woods') throw e; return get('woods'); }), flat || circles.has(own) ? null : patient(coming.get(own) || coming.set(own, rounds(own).then((b) => { if (wanted === own) circles.set(own, b); else away(b); /* another land was chosen meanwhile */ }, (e) => console.warn('No round trees for ' + own, e.message)).finally(() => coming.delete(own))).get(own))]);
 }
 /** The surfaces, figures and trees of a match. The menus need none of them: they come in while somebody looks at the street (main.js). */
-export function sizes(level = 'high', least = false) { const W = least ? 128 : level === 'low' ? 256 : 512; Object.assign(TEX, { cell: W, least, small: level === 'low', big: level === 'high' ? 1024 : W, level }); CELLS.round = { low: 128, mid: 192, high: 256 }[level] || 192; cell = least ? 128 : { low: 160, mid: 192, high: 256 }[level] || 192; }
+export function sizes(level = 'high', least = false, flat = false) { const W = least ? 128 : level === 'low' ? 256 : 512; Object.assign(TEX, { cell: W, least, flat, small: level === 'low', big: level === 'high' ? 1024 : W, level }); CELLS.round = { low: 128, mid: 192, high: 256 }[level] || 192; cell = least ? 128 : { low: 160, mid: 192, high: 256 }[level] || 192; }
 let puffs = null; export const loadSmoke = () => (puffs ||= billows(TEX.least ? 384 : TEX.level === 'low' ? 768 : 1536).then((t) => (TEX.smoke = t), (e) => { puffs = null; throw e; }));
 /** The film of the waves and the leaves of the near trees, worked out beside the game. If that fails the match does it itself. */
 const reckoned = () => Promise.all([helped({ order: { cook: 'film', N: TEX.level === 'low' ? 64 : 128 } }).then(([q]) => (TEX.film = q)), TEX.least ? null : helped({ order: { cook: 'leafy' } }).then(([q]) => (TEX.leafy = q))]).catch((e) => console.warn('Not worked out beforehand:', e));

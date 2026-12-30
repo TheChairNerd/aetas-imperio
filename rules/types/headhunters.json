@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "id": "headhunters",
+  "name": { "en": "Headhunters", "es": "Cazadores de cabezas" },
+  "note": { "en": "Every enemy soldier brings a point, a knight two. The first side with 80 points wins, or whoever leads after half an hour.", "es": "Cada soldado enemigo vale un punto, y cada caballero, dos. Gana el primer bando con 80 puntos, o el que vaya por delante a la media hora." },
+  "icon": "skull",
+  "colour": "#a33b3b",
+  "start": { "goods": { "food": 800, "wood": 700, "stone": 200, "gold": 500 }, "age": 2, "folk": 8 },
+  "economy": { "train": 1.5, "work": 1.3 },
+  "bans": ["walls", "beacon"],
+  "counters": [{ "id": "heads", "name": { "en": "Points", "es": "Puntos" }, "of": "side", "show": "bar", "goal": 80, "icon": "skull" }],
+  "rules": [
+    { "on": "kill", "of": "soldiers", "do": [{ "do": "add", "counter": "heads", "n": 1 }] },
+    { "on": "kill", "of": "ironrider", "do": [{ "do": "add", "counter": "heads", "n": 1 }] }
+  ],
+  "usual": ["halls"],
+  "win": [{ "if": [{ "what": "counter", "of": "heads", "n": 80 }] }],
+  "end": { "at": 1800, "by": "heads" },
+  "screen": { "goal": { "en": "Win fights: 80 points decide the match.", "es": "Ganen combates: 80 puntos deciden la partida." } },
+  "ai": { "goals": [{ "do": "fight", "weight": 4 }], "style": { "army": 1.8, "folk": 0.8 } }
+}

@@ -31,11 +31,11 @@ export function createTown({ scene, S, C, Q, land, blocks, fx, built, me, along 
   const N = S.N, { n, shade } = C, falls = [], ruins = []; let now = 0, room = 0;
   const hue = (p) => S.players[p]?.hue ?? p, realm = (p) => S.players[p].realm, age = (p) => S.players[p].charter, line = (p) => S.players[p].line, powers = createPowers({ scene, blocks, fx, land }, C), wrecks = new Set(); let last = -1;
   // ── scaffolds ──
-  const wood = new THREE.MeshStandardNodeMaterial({ roughness: 0.9 }); wood.colorNode = shade(vec3(0.36, 0.24, 0.13).mul(n(positionWorld.xy.mul(0.9)).a.mul(0.8).add(0.6)));
+  const wood = new THREE.MeshStandardNodeMaterial({ roughness: 0.9 }); wood.colorNode = shade(vec3(0.36, 0.24, 0.13).mul(C.calm(positionWorld.xy.mul(0.9)).a.mul(0.8).add(0.6)));
   const frames = new Map(), scaffold = (size, h) => { const key = size + '|' + Math.round(h); let g = frames.get(key); if (!g) { const p = [], s = size / 2 - 0.12, bar = (x, y, z, w, a, d) => p.push(new THREE.BoxGeometry(w, a, d).translate(x, y + a / 2, z)), H = Math.min(3.4, Math.max(0.8, h * 0.8)); for (const a of [-1, 1]) for (const b of [-1, 1]) bar(a * s, 0, b * s, 0.06, H, 0.06); for (let y = 0.5; y < H; y += 0.6) for (const a of [-1, 1]) { bar(0, y, a * s, s * 2, 0.045, 0.045); bar(a * s, y, 0, 0.045, 0.045, s * 2); } g = mergeGeometries(p); frames.set(key, g); } const m = new THREE.Mesh(g, wood); m.castShadow = true; return m; };
 
   // ── the ground they stand on ──
-  const stone = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 }), P = positionWorld, course = P.y.mul(7.5).fract(); stone.colorNode = shade(vec3(0.33, 0.30, 0.26).mul(n(P.xz.add(P.y).mul(0.7)).a.mul(0.7).add(0.62)).mul(smoothstep(0.0, 0.12, course).mul(0.35).add(0.65)));
+  const stone = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 }), P = positionWorld, course = P.y.mul(7.5).fract(); stone.colorNode = shade(vec3(0.33, 0.30, 0.26).mul(C.calm(P.xz.add(P.y).mul(0.7)).a.mul(0.7).add(0.62)).mul(smoothstep(0.0, 0.12, course).mul(0.35).add(0.65)));
   const foot = new THREE.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1, true).rotateY(Math.PI / 4).translate(0, -0.5, 0).toNonIndexed(); foot.computeVertexNormals(); const lid = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   /** A wall follows the ground it stands on. */
   const onWall = (x, y) => Math.max(land.heightAt(x + 0.5, y + 0.5), land.lies(x, y, 1).top - 0.3);
@@ -74,7 +74,7 @@ export function createTown({ scene, S, C, Q, land, blocks, fx, built, me, along 
   }
   /** Docks look at their water: how many quarter turns bring the open side (towards the viewer in the drawing) over the most of it. */
   const facing = (type, tx, ty, size) => { if (!BUILDINGS[type].shore) return 0; const wet = [0, 0, 0, 0], c = (size - 1) / 2; for (let j = -2; j < size + 2; j++) for (let i = -2; i < size + 2; i++) { const x = tx + i, y = ty + j; if (x < 0 || y < 0 || x >= N || y >= N || !S.paths?.open(x, y, 50)) continue; const a = i - c, b = j - c, far = 1 / (1 + Math.max(Math.abs(a), Math.abs(b))); if (b > Math.abs(a) - 0.1) wet[0] += far; if (a > Math.abs(b) - 0.1) wet[1] += far; if (-b > Math.abs(a) - 0.1) wet[2] += far; if (-a > Math.abs(b) - 0.1) wet[3] += far; } return wet.indexOf(Math.max(...wet)) * Math.PI / 2; };
-  const strip = (b) => { if (b.t) { powers.gone(b.t); powers.away(b.t); b.t.mesh = null; } if (b.mesh) blocks.drop(b.mesh); b.mesh = null; };
+  const strip = (b) => { if (b.t) { powers.gone(b.t); powers.away(b.t); b.t.mesh = null; } if (b.mesh) { blocks.drop(b.mesh); land.stale(b.e.tx - 1, b.e.ty - 1, b.e.size + 2); } b.mesh = null; };
   /** A building that flies or goes underground stands there in parts. */
   function rig(b, harm = 0) { const { e } = b, t = b.t, at = b.mesh?.position.clone(), g = (t.mesh = null, powers.stand(t, b.q, harm, -1, 1 + e.id % 3)); g.position.set(t.x, b.y, t.y); if (at && t.air) g.position.copy(at); if (b.mesh) { powers.gone({ ...t, mesh: b.mesh }); blocks.drop(b.mesh); } b.mesh = t.mesh = g; b.yard = b.lawn = null; powers.yard(t, g, 1); powers.settle(t); scene.add(g); base(b); }
   /** Whole again, or with holes in it: harm 0–1. */
@@ -93,7 +93,7 @@ export function createTown({ scene, S, C, Q, land, blocks, fx, built, me, along 
     if (b.power === 'mend') { const full = stat(S, e.p, e.type).hp, on = e.done && e.hp < full && S.tick - (e.hitAt ?? -999) > 200 && !S.players[e.p].revolt; if (on && !t.mend && e.size > 1 && crews < 9) { powers.mend(t, 1, b.q.team); t.mend.led = true; } else if (!on && t.mend) { powers.away(t); b.mesh.userData.data.mend = 0; } if (t.mend) t.mend.share = Math.max(0.01, 1 - e.hp / full); }
   }
   let crews = 0;
-  function dress(b, g) { const { e } = b; g.position.set(e.x, b.y, e.y); g.rotation.y = b.turn ??= facing(e.type, e.tx, e.ty, e.size); if (e.type === 'field') g.traverse((m) => { m.castShadow = false; }); const D = BUILDINGS[e.type]; if (!D.wall && !D.shore && !D.afloat) { const m = blocks.yardOf(b.entry, b.q, e.x, e.y, b.y, land.heightAt, e.type === 'field' ? 0 : 1); g.add(m); b.yard = m.userData; b.lawn = m; } else b.yard = b.lawn = null; scene.add(g); b.mesh = g; base(b); }
+  function dress(b, g) { const { e } = b; g.position.set(e.x, b.y, e.y); g.rotation.y = b.turn ??= facing(e.type, e.tx, e.ty, e.size); if (e.type === 'field') g.traverse((m) => { m.castShadow = false; }); land.stale(e.tx - 1, e.ty - 1, e.size + 2); const D = BUILDINGS[e.type]; if (!D.wall && !D.shore && !D.afloat) { const m = blocks.yardOf(b.entry, b.q, e.x, e.y, b.y, land.heightAt, e.type === 'field' ? 0 : 1); g.add(m); b.yard = m.userData; b.lawn = m; } else b.yard = b.lawn = null; scene.add(g); b.mesh = g; base(b); }
 
   /** Shows a building as it is now, and returns { mesh, y, tall }. alpha = how far between two steps. */
   function show(e, alpha = 1) {

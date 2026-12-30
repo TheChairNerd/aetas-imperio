@@ -16,6 +16,7 @@ friends on one Wi-Fi: PCs, Macs, iPads, tablets and phones in the same match. No
 - **Boom and Bust**: a kind of game in which realms lend each other gold at interest, with credit ratings everybody can read. By dolarsabroso.
 - **A last stand instead of a long search.** Whoever cannot build a Town Center any more has a short time left and is shown to everybody. After the match a graph tells its story.
 - **Railways** between two markets, **submarines** under the sea, **bombers** above.
+- **A rules workshop** (`rules/`): anybody makes their own kind of game there, without code, and plays it alone or with friends. See below.
 - **A map editor** with brushes for heights, water, woods, cliffs and marsh, and with buildings, troops, animals, rocks, waterfalls, plants and 50 pieces of scenery to set down.
 - **Made for fingers and for a mouse**: everything has a button within reach of a thumb.
 - **Voice between friends**, straight from device to device.
@@ -88,6 +89,16 @@ For trying things out, press 9 three times in a match (on a phone or tablet, tap
 ![The same game in later ages](docs/pictures/later-ages.jpg)
 
 ![In the Space Age a town of the free market takes off](docs/pictures/town-takes-off.jpg)
+
+## Your own kind of game
+
+When you set up a match, press `More, or your own` under the kinds of game: from there the way leads to the rules workshop. Its address is `rules/` beside the game (offline `play/rules/`, with the development server http://localhost:5200/rules/). A game type is made of blocks that read like sentences: what everybody begins with, what is counted, which places matter, what happens, how it is won, what stands on the screen, and what the computer players go for. The page reads it back in plain words, and a check plays three whole matches with it before anybody else has to. A link carries the whole type to a friend; at a table online, everybody gets the rules of the host.
+
+An AI can do it too. [The manual](rules/MANUAL.md) says everything about the format, and `rules/mcp.mjs` is an MCP server that reads, explains, checks, plays and keeps types. It needs nothing but Node 20:
+
+```json
+{ "mcpServers": { "aetas-rules": { "command": "node", "args": ["/where/it/is/aetas-imperio/rules/mcp.mjs"] } } }
+```
 
 ## For whoever works on it
 

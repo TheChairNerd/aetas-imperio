@@ -15,7 +15,10 @@ import { K } from '../sim/map.js';
 import { me, save } from '../store.js';
 import { createTidings } from './tidings.js';
 import { createHelm } from './helm.js';
+import { createChimes } from './chime.js';
+import { createTags } from './tags.js';
 import { createLedger } from './ledger.js';
+import { createOwnPlay } from './ownplay.js';
 import { STATES, health } from '../sim/credit.js';
 
 const LOOKS = { [K.TREE]: ['Trees', 'wood'], [K.BERRY]: ['Forage bushes', 'food'], [K.STONE]: ['Stone', 'stone'], [K.SILVER]: ['Gold', 'gold'], [K.MEAT]: ['Meat', 'food'], [K.FISH]: ['Fish', 'food'] }, ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'], mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, short = (v) => (v >= 1e4 ? Math.floor(v / 1e3) + 'k' : String(Math.floor(v)));
@@ -67,7 +70,11 @@ export function createWatch({ root, S, view, g, pictures, sound, link = {}, side
   // ── what happens ──
   // All of it, only what nobody should miss, or nothing; and the view may go along by itself while nobody touches the land.
   const hear = createTidings(S); let touched = -1e9, went = -1e9; const level = () => (['big', 'none'].includes(me.alerts) ? me.alerts : 'all');
+  const chimes = createChimes({ S, view, g, live, pings: map.pings, sound }), tags = createTags({ S, view, live });
+  const kind = S.own && !S.tale ? createOwnPlay({ S, me: -1, g, view, live, put, say, sound, rules: () => g.rules() }) : null;
   function told(events) {
+    if (kind) for (const e of events) if (e.k === 'own' && (level() === 'all' || (level() === 'big' && ['say', 'come'].includes(e.w)))) kind.told(e);
+    for (const e of events) if (e.k === 'chime' && (side < 0 || e.all || S.players[e.p].team === side)) { chimes.add(e); say(e.all ? `${nm(e.p)} marks a place for everybody` : `${nm(e.p)} marks a place for their allies`, { at: { x: e.x, y: e.y }, ic: 'chime', p: e.p }); }
     for (const m of hear(events)) {
       if (side >= 0 && m.at && S.players[m.p]?.team !== side && !view.seen(m.at.x, m.at.y)) continue; /* news from where nobody of the side is */
       if (m.at && m.act) { map.pings.push({ ...m.at, at: performance.now(), c: m.p >= 0 ? css(m.p) : '#ffe08a' }); if (me.follow) { const t = performance.now(); if (t - touched > 5000 && t - went > (m.big ? 4000 : 9000)) { went = t; g.eye.glide(m.at.x, m.at.y); } } }
@@ -79,7 +86,7 @@ export function createWatch({ root, S, view, g, pictures, sound, link = {}, side
   } list.append(alerts); drawAlerts();
   let clock = 0, mapClock = 1, listClock = 1;
   function update(dt) {
-    clock += dt; mapClock += dt; listClock += dt; if (mapClock > 0.2) { mapClock = 0; map.draw(phone ? tiny : null); } if (clock < 0.12) return; clock = 0; if (link.god) { if (godB.style.display) { godB.style.display = ''; steer(true); } helm.draw(); } drawAim(); { let far = null; for (const p of S.players) if (p.alive && (!far || p.charter > far.charter)) far = p; if (far) dress.wear(far.charter, far.line); } /* who watches sees the look of whoever is furthest */ if (listClock > 0.5 && shown) { listClock = 0; count(); } drawWho(); ledger?.update();
+    chimes.update(); tags.update(dt); kind?.names(); clock += dt; mapClock += dt; listClock += dt; if (mapClock > 0.2) { mapClock = 0; map.draw(phone ? tiny : null); } if (clock < 0.12) return; clock = 0; kind?.update(); if (link.god) { if (godB.style.display) { godB.style.display = ''; steer(true); } helm.draw(); } drawAim(); { let far = null; for (const p of S.players) if (p.alive && (!far || p.charter > far.charter)) far = p; if (far) dress.wear(far.charter, far.line); } /* who watches sees the look of whoever is furthest */ if (listClock > 0.5 && shown) { listClock = 0; count(); } drawWho(); ledger?.update();
     const s = Math.floor(yearAt(S.cal, S.tick)), left = S.cal.from[s] + S.cal.len[s] - S.tick % S.cal.year; turn(); sName.textContent = seasonsOf(S)[s]; sNote.textContent = phone ? mmss(left / TPS) : `Year ${S.year} · ${mmss(S.tick / TPS)} played`; const end = ending(); fate.style.display = end ? '' : 'none'; if (end) fate.textContent = end; const twist = g.eye.turned; compass.style.display = Math.abs(twist) > 0.03 ? '' : 'none'; compass.firstChild.style.transform = `rotate(${twist}rad)`;
   }
   /** A Wonder, the relics or the Long Fire: who wins when nobody does anything, and when. */
@@ -94,9 +101,9 @@ export function createWatch({ root, S, view, g, pictures, sound, link = {}, side
   }
   const world = document.getElementById('world'), touchLand = () => { touched = performance.now(); if (!phone) return; if (mapOpen) showMap(false); if (shown) showList(false); if (helm.isOpen) steer(false); }; world?.addEventListener('pointerdown', touchLand); world?.addEventListener('wheel', touchLand, { passive: true }); small.addEventListener('change', arrange); stands.addEventListener('change', arrange); arrange(); through(-1); count();
   return {
-    update, told, say, through, el: live, get lens() { return lens; },
+    update, told, say, through, chimes, el: live, get lens() { return lens; },
     /** Number keys look through a player's eyes, 0 or E sees everything, Tab opens the list. */
     key(e) { const k = e.key.toLowerCase(), n = +e.key; if (k === '0' || k === 'e') { through(-1); return true; } if (n >= 1 && n <= S.players.length) { through(lens === n - 1 ? -1 : n - 1); return true; } if (e.key === 'Tab') { showList(!shown); return true; } if (k === 'm' && phone) { showMap(!mapOpen); return true; } return false; },
-    dispose() { dress.end(); live.remove(); small.removeEventListener('change', arrange); stands.removeEventListener('change', arrange); world?.removeEventListener('pointerdown', touchLand); world?.removeEventListener('wheel', touchLand); },
+    dispose() { kind?.end(); dress.end(); live.remove(); small.removeEventListener('change', arrange); stands.removeEventListener('change', arrange); world?.removeEventListener('pointerdown', touchLand); world?.removeEventListener('wheel', touchLand); },
   };
 }

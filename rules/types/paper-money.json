@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "id": "paper-money",
+  "name": { "en": "Paper Money", "es": "Dinero de papel" },
+  "note": { "en": "Boom and Bust with an end: loans at interest, and after forty minutes the bill is made up. Gold counts, gold others owe you counts, debts count double.", "es": "Auge y crisis con final: préstamos con interés, y a los cuarenta minutos se hacen las cuentas. Cuenta el oro, cuenta el que les deben, y las deudas cuentan el doble." },
+  "icon": "scales",
+  "colour": "#3f8f5f",
+  "start": { "folk": 6 },
+  "economy": { "credit": true, "gold": 1.3 },
+  "counters": [{ "id": "worth", "name": { "en": "Fortune", "es": "Fortuna" }, "of": "player", "least": -100000, "icon": "scales" }],
+  "rules": [
+    { "on": "every", "secs": 5, "do": [{ "do": "set", "counter": "worth", "n": { "what": "goods", "of": "gold" } }, { "do": "add", "counter": "worth", "n": { "what": "lent" } }, { "do": "add", "counter": "worth", "n": { "what": "debt", "times": -2 } }] },
+    { "on": "season", "of": "winter", "for": "match", "do": [{ "do": "say", "text": { "en": "Winter: the banks look at their books", "es": "Invierno: los bancos revisan sus libros" } }] }
+  ],
+  "usual": ["halls", "wonder"],
+  "end": { "at": 2400, "by": "worth", "how": { "en": "The books are closed", "es": "Las cuentas están cerradas" } },
+  "screen": { "goal": { "en": "Have the largest fortune after forty minutes: gold, plus what others owe you, minus twice your debts.", "es": "Tengan la mayor fortuna a los cuarenta minutos: el oro, más lo que les deben, menos el doble de sus deudas." } },
+  "ai": { "goals": [{ "do": "stock", "of": "gold", "weight": 2 }] }
+}

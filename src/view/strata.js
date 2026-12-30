@@ -21,7 +21,7 @@ const UNDER = {
 };
 
 function earthMaterial(C, Q, N, air, ground, turf) {
-  const { U, n, shade } = C, K = UNDER[air] || UNDER[''], m = new THREE.MeshLambertNodeMaterial(), p = positionWorld, along = p.x.add(p.z), q = vec2(along, p.y), v = (c) => vec3(...c), least = Q.least;
+  const { U, calm: n, shade } = C, K = UNDER[air] || UNDER[''], m = new THREE.MeshLambertNodeMaterial(), p = positionWorld, along = p.x.add(p.z), q = vec2(along, p.y), v = (c) => vec3(...c), least = Q.least;
   const wave = n(vec2(along.mul(0.027), 0.17)), swell = n(vec2(along.mul(0.11), 0.61)), grit = n(q.mul(0.47)), mark = texture(ground, p.xz.div(N)), bare = smoothstep(0.55, 0.85, mark.r), stony = smoothstep(0.45, 0.8, mark.g);
   const photo = (k, size, c, own) => (least ? v(own).mul(grit.g.mul(0.9).add(0.55)) : texture(TEX.ground, q.mul(size)).depth(k).rgb).mul(v(c)), grey = (c) => vec3(c.dot(vec3(0.3, 0.59, 0.11)));
   // Under bare rock the old stone comes up to the light; under a beach the sand does.

@@ -1,9 +1,9 @@
 // What can this machine draw? Asked once, before anything is loaded: a short test with a picture of about the same kind of work as the land of a match, a look at the
 // name of the graphics chip, and a little arithmetic for the processor. The answer is remembered (hm-machine); what the player chooses in the settings always wins.
-export const LEVELS = ['min', 'low', 'mid', 'high'];
-const KEY = 'hm-machine', TEST = 1 /* change it when the test or the levels change: every device is looked at again */;
+export const LEVELS = ['flat', 'min', 'low', 'mid', 'high'];
+const KEY = 'hm-machine', TEST = 2 /* change it when the test or the levels change: every device is looked at again */;
 /** Milliseconds for a million pixels of a match, for each nanosecond that one pixel of the test takes; measured on a small built-in chip, a large card and without any card. */
-export const WORK = { min: 3.5, low: 9.1, mid: 17.1, high: 18.1 }, RATIO = { min: 1, low: 1.25, mid: 1.6, high: 2 }, SMOOTH = 18;
+export const WORK = { flat: 1.2, min: 3.5, low: 9.1, mid: 17.1, high: 18.1 }, RATIO = { flat: 1.25, min: 1, low: 1.25, mid: 1.6, high: 2 }, SMOOTH = 18, /* a phone in the hand must stay cool, and its battery full */ COOL = 9;
 /** A chip that is only pretended by the processor. */
 export const pretended = (name) => /swiftshader|llvmpipe|softpipe|software|basic render|mesa offscreen/i.test(name || '');
 /** "ANGLE (AMD, AMD Radeon(TM) Graphics (0x000013C0) Direct3D11 …)" → "AMD Radeon Graphics" */
@@ -11,10 +11,10 @@ export function called(name) { let s = String(name || ''); const a = /^ANGLE \((
 
 /** Which level fits. cost: nanoseconds for a pixel of the test; brain: milliseconds of arithmetic; memory: gigabytes, when the browser tells; wide, high: the screen; ratio: its sharpness. */
 export function pickLevel({ cost, brain = 0, memory = 0, name = '', phone = false, touch = false, wide = 1920, high = 1080, ratio = 1 }) {
-  if (pretended(name) || !(cost > 0)) return 'min'; if (memory && memory <= 2) return 'min';
+  if (pretended(name) || !(cost > 0)) return 'flat'; if (memory && memory <= 2) return 'flat';
   // A little sharpness may be given up for a level: the game lowers it by itself when a battle gets heavy (stage.js).
-  const most = LEVELS.indexOf(phone || brain > 14 ? 'low' : touch || (memory && memory <= 4) ? 'mid' : 'high'), time = (l) => cost * WORK[l] * wide * high * Math.min(ratio, Math.max(1, RATIO[l] * 0.72)) ** 2 / 1e6; if (brain > 40) return 'min';
-  for (let i = most; i > 0; i--) if (time(LEVELS[i]) <= SMOOTH) return LEVELS[i]; return 'min';
+  const most = LEVELS.indexOf(phone || brain > 14 ? 'low' : touch || (memory && memory <= 4) ? 'mid' : 'high'), time = (l) => cost * WORK[l] * wide * high * Math.min(ratio, Math.max(1, RATIO[l] * 0.72)) ** 2 / 1e6; if (brain > (phone ? 24 : 40)) return 'flat';
+  for (let i = most; i > 0; i--) if (time(LEVELS[i]) <= (phone ? COOL : SMOOTH)) return LEVELS[i]; return 'flat';
 }
 
 const VERT = '#version 300 es\nvoid main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }';

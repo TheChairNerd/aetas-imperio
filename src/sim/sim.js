@@ -3,8 +3,9 @@
 import { seated } from './seats.js';
 import { UNITS, BUILDINGS, TECHS, REALMS, CHARTERS, TPS, WARN, FIELD_YIELD, START, MAX_POP, ECO, RATE, NODE_RES, NODE_RATE, PROOF, versus } from './data.js';
 import { makeRng } from './rng.js';
-import { generate, sizeFor, readLand, T, K, clearMiddle, WARM, abyss } from './map.js';
+import { generate, sizeFor, readLand, T, K, clearMiddle, clearSpot, WARM, abyss } from './map.js';
 import { MODES, calendar } from './modes.js';
+import { read as readRules, rulesOf, settle, open as openRules, own as ownRules, press, barred, reshape, mark, appear, erect } from './own.js';
 import { createPaths } from './path.js';
 import { think } from './ai.js';
 import { inAge } from './later.js';
@@ -12,8 +13,8 @@ import { fate, still } from './tale.js';
 import { lineOf, works, safe, DOORS, selfCare, politics, decree, turn, legacy, ready, begin, raze, die, heaven, SIX, LINES } from './state.js';
 import { RAIL, pieceOn, trains, broken, isTrack } from './rail.js';
 import { closes } from './nature.js';
-import { openBooks, deal, credit, feeFor, workOf } from './credit.js';
-import { falls, annals, record } from './fall.js';
+import { openBooks, deal, credit, feeFor, workOf, health } from './credit.js';
+import { falls, fall, annals, record } from './fall.js';
 
 const CELL = 4;
 /** Years all relics have to rest under one roof (or among friends) for the win. */
@@ -36,15 +37,16 @@ export const hidden = (S, e, p) => !!e.under && p >= 0 && S.players[p].team !== 
 export const firesOf = (st) => (st.fires ? st.fires[Math.min(st.fires.length - 1, st.tier || 0)] : st.shot || st.cls);
 const hits = (st) => (st.shots ? st.shots[Math.min(st.shots.length - 1, st.tier || 0)] : st.shot || st.cls), FLIGHT = { stone: 7, mango: 7, bomb: 8, cannon: 18, gun: 18, shell: 20, rocket: 13, plasma: 20, bullet: 32, beam: 70, torpedo: 6.5 }, FALL = 17 /* steps a bomb takes to come down */, REARM = 8 * TPS;
 
-/** map: a kind of land, or a land made in the editor (land). mode: a kind of game. spots: 'teams' (allies begin next to each other) or 'random'. */
-export function createSim({ seed = 1, size, map = 'twinbanks', mode = 'conquest', land = null, winter = null, limit = MAX_POP, cheats = false, age = 1, last = 8, tale = null, spots = 'teams', players }) {
-  const made = land ? readLand(land) : null; if (made?.error) throw new Error(made.error); const rule = MODES[mode] || MODES.conquest;
-  const N = made ? made.land.N : typeof size === 'number' ? size : sizeFor(players.length, size), sides = players.map((p, i) => p.team ?? i), M = made ? (tale ? made.land : reseat(made.land, sides, spots, seed)) : generate(N, players.length, seed, map, sides, spots), G = Math.ceil(N / CELL); if (rule.hold) clearMiddle({ ...M, N });
+/** map: a kind of land, or a land made in the editor (land). mode: a kind of game, or own: a game type somebody made (own.js). spots: 'teams' (allies begin next to each other) or 'random'. */
+export function createSim({ seed = 1, size, map = 'twinbanks', mode = 'conquest', land = null, winter = null, limit = MAX_POP, cheats = false, age = 1, last = 8, tale = null, spots = 'teams', own: type = null, players }) {
+  const made = land ? readLand(land) : null; if (made?.error) throw new Error(made.error); let rule = MODES[mode] || MODES.conquest; if (type) { const r = readRules(type), bad = r.faults.find((f) => f.bad); if (bad) throw new Error(`${bad.at}: ${bad.text}`); rule = rulesOf(r.doc); mode = 'own'; const s = r.doc.start || {}; age = Math.max(age, s.age || 1); if (s.last) last = Math.max(age, Math.min(last, s.last)); if (s.together) players = players.map((p) => ({ ...p, team: 0 })); }
+  const N = made ? made.land.N : typeof size === 'number' ? size : sizeFor(players.length, size), sides = players.map((p, i) => p.team ?? i), M = made ? (tale ? made.land : reseat(made.land, sides, spots, seed)) : generate(N, players.length, seed, map, sides, spots), G = Math.ceil(N / CELL); if (rule.hold) clearMiddle({ ...M, N }); if (rule.own) settle(rule, { ...M, N }, seed, clearSpot);
   const S = {
-    ...M, N, seed, map: made ? '' : map, tick: 0, rng: makeRng(seed ^ 0x5bd1e995), mode, rule, cal: calendar(mode), hold: {}, truce: !!rule.truce, harsh: !WARM.includes(M.air) && (winter ? winter === 'harsh' : !!rule.harsh), winter: WARM.includes(M.air) || winter === 'none' ? 'none' : winter === 'gentle' ? 'gentle' : 'full', /* none: nothing gets cold here; gentle: a little frost, no snow; full: snow and ice to look at, and the rest when it is harsh */ limit: [75, 100, 150, 200].includes(limit) ? limit : MAX_POP, solid: new Uint8Array(N * N), at: new Int32Array(N * N), ents: [], byId: new Map(), nextId: 1, shots: [], lines: [] /* railways that run */, ver: 0, loose: 0, /* ver: something closed or opened a way; loose: a tree was felled or a house fell */ frozen: false, season: 0, year: 1,
-    events: [], over: null, cheats: !!cheats, last: Math.max(4, Math.min(CHARTERS.length - 1, last | 0 || 8)), hush: false, defcon: 0, nukes: [], poison: [], tale: tale ? { ...tale, only: tale.only || null } : null, G, grid: Array.from({ length: G * G }, () => []), reach: 0,
+    ...M, N, seed, map: made ? '' : map, tick: 0, rng: makeRng(seed ^ 0x5bd1e995), mode, rule, cal: rule.own ? calendar(rule) : calendar(mode), hold: {}, truce: !!rule.truce, harsh: !WARM.includes(M.air) && (winter ? winter === 'harsh' : !!rule.harsh), winter: WARM.includes(M.air) || winter === 'none' ? 'none' : winter === 'gentle' ? 'gentle' : 'full', /* none: nothing gets cold here; gentle: a little frost, no snow; full: snow and ice to look at, and the rest when it is harsh */ limit: [75, 100, 150, 200].includes(limit) ? limit : MAX_POP, solid: new Uint8Array(N * N), at: new Int32Array(N * N), ents: [], byId: new Map(), nextId: 1, shots: [], lines: [] /* railways that run */, ver: 0, loose: 0, /* ver: something closed or opened a way; loose: a tree was felled or a house fell */ frozen: false, season: 0, year: 1,
+    events: [], over: null, cheats: !!cheats, last: Math.max(rule.own ? 1 : 4, Math.min(CHARTERS.length - 1, last | 0 || 8)), hush: false, defcon: 0, nukes: [], poison: [], tale: tale ? { ...tale, only: tale.only || null } : null, G, grid: Array.from({ length: G * G }, () => []), reach: 0,
     players: players.map((p, i) => ({ id: i, name: p.name || 'Player ' + (i + 1), realm: REALMS[p.realm] ? p.realm : 'aldermark', team: p.team ?? i, ai: p.ai || null, bot: !!p.ai, afk: 0 /* 1: away, and everything stands still; 2: away, and a computer plays */, line: LINES[p.line] ? p.line : lineOf(p.realm), chose: !!LINES[p.line], revolt: 0, next: '', turned: 0, nukes: 0, res: (rule.start || START).slice(), charter: Math.max(rule.charter || 1, Math.min(CHARTERS.length - 1, age | 0)), techs: {}, stats: {}, has: {}, pop: 0, cap: 0, alive: true, mind: null, tally: { killed: 0, lost: 0, gathered: 0, razed: 0 } })),
   };
+  if (rule.own) { openRules(S); if (rule.own.start?.season) { S.season = ['spring', 'summer', 'autumn', 'winter'].indexOf(rule.own.start.season); S.cal = still(S.season); S.frozen = S.harsh && S.season === 3; } }
   if (S.tale) { S.cal = still(S.tale.season || 0); S.season = S.tale.season || 0; S.harsh = false; for (const [i, p] of players.entries()) { if (p.age) S.players[i].charter = p.age; if (p.res) S.players[i].res = p.res.slice(); if (p.hue != null) S.players[i].hue = p.hue; } }
   if (age > 1) for (const p of S.players) for (let r = 0; r < 8; r++) for (const t of Object.keys(TECHS)) if ((TECHS[t].charter || 9) < p.charter && t !== 'charter' && !why(S, p.id, t)) p.techs[t] = true;      // whoever starts later knows what was learned before
   // Animals nobody has found yet belong to the wild: a seat that never plays and is never counted.
@@ -57,32 +59,40 @@ export function createSim({ seed = 1, size, map = 'twinbanks', mode = 'conquest'
   for (const p of S.players) if (S.wander) { // nobody has a home yet: a few villagers here and there, and the timber for the first hall
     const s = S.starts[p.id], far = [[-5, 5], [6, 4], [4, -4], [-6, -3], [0, 7], [8, -1]]; p.res[1] += 340; p.res[2] += 60; for (let i = 0; i < (rule.folk || 4); i++) { const [a, b] = far[i % 6]; addUnit(S, p.id, 'settler', s.x + a + (i / 6 | 0) * 0.7, s.y + b); } addUnit(S, p.id, p.charter > 5 ? 'rover' : p.charter > 4 ? 'raider' : 'outrider', s.x + 1, s.y + 1); if (S.crown) addUnit(S, p.id, 'regent', s.x, s.y);
   } else if (!S.tale && !ready(p.id)) {
-    const s = S.starts[p.id]; if (!S.ents.some((e) => e.p === p.id && e.type === 'hall')) { for (let y = s.y - 2; y < s.y + 2; y++) for (let x = s.x - 2; x < s.x + 2; x++) { S.nodeK[y * N + x] = 0; } addBuilding(S, p.id, 'hall', s.x - 2, s.y - 2, true); }
-    for (let i = 0; i < (rule.folk || 4); i++) addUnit(S, p.id, 'settler', s.x - 1.5 + i % 4, s.y + 3.2 + (i >> 2) * 0.7); addUnit(S, p.id, p.charter > 5 ? 'rover' : p.charter > 4 ? 'raider' : 'outrider', s.x + 3.4, s.y + 0.5); if (S.crown) addUnit(S, p.id, 'regent', s.x + 3.4, s.y + 1.6);
+    const s = S.starts[p.id], none = rule.own?.start?.hall === false; if (none) { for (let y = s.y - 2; y < s.y + 2; y++) for (let x = s.x - 2; x < s.x + 2; x++) S.nodeK[y * N + x] = 0; } else if (!S.ents.some((e) => e.p === p.id && e.type === 'hall')) { for (let y = s.y - 2; y < s.y + 2; y++) for (let x = s.x - 2; x < s.x + 2; x++) { S.nodeK[y * N + x] = 0; } addBuilding(S, p.id, 'hall', s.x - 2, s.y - 2, true); }
+    for (let i = 0; i < (rule.own ? rule.folk : rule.folk || 4); i++) addUnit(S, p.id, 'settler', s.x - 1.5 + i % 4, s.y + 3.2 + (i >> 2) * 0.7); if (!rule.own?.start?.units) addUnit(S, p.id, p.charter > 5 ? 'rover' : p.charter > 4 ? 'raider' : 'outrider', s.x + 3.4, s.y + 0.5); if (S.crown) addUnit(S, p.id, 'regent', s.x + 3.4, s.y + 1.6);
   }
   for (const e of put) if (Object.hasOwn(UNITS, e.t) && e.p < S.players.length) { const u = UNITS[e.t], air = !!u.air, x = Math.min(N - 0.5, Math.max(0.5, e.x)), y = Math.min(N - 0.5, Math.max(0.5, e.y)); if (air || S.paths.open(x | 0, y | 0, u.sea ? 50 : 98)) { const m = addUnit(S, u.cls === 'beast' && e.t !== 'sheep' ? -1 : e.p, e.t, x, y); if (e.g) m.tag = e.g; } }
-  if (!S.bare) stock(S); count(S); return S;
+  if (!S.bare) stock(S); count(S); if (S.own) { gifts(S); count(S); } return S;
 }
 
+/** What a game type puts beside every Town Center before the first day. */
+function gifts(S) {
+  const s = S.rule.own.start || {}; for (const P of S.players) { const at = S.starts[P.id]; if (!at) continue; for (const h of s.houses || []) for (let i = 0; i < h.n; i++) erect(S, P, h.of, { x: at.x, y: at.y + 6 }, HANDS); for (const u of s.units || []) appear(S, P, u.of === 'unique' ? 'own_' + P.realm : u.of, u.n, { x: at.x + 2.5, y: at.y + 5 }, HANDS); } S.events.length = 0;
+}
 /** A land made by hand gives its places to the players: whatever its maker put down for a place goes with it. */
 function reseat(L, sides, spots, seed) { const l = seated(L.starts, sides.length, sides, spots, seed), at = L.starts; if (l.every((v, i) => v === i)) return L; return { ...L, starts: l.map((i) => at[i]), placed: L.placed.map((e) => (e.p >= 0 && e.p < l.length ? { ...e, p: l.indexOf(e.p) } : e)) }; }
 /** Sheep by every hall, more of them out in the land, deer, boars, and the relics. Everybody finds as much at the same distance. */
 function stock(S) {
-  const rng = makeRng(S.seed ^ 0x2f6b31), N = S.N, free = (x, y) => S.paths.open(x | 0, y | 0, 98), from = (x, y) => { let q = 1e9; for (const s of S.starts) q = Math.min(q, (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y)); return Math.sqrt(q); };
-  const put = (type, x, y, p = -1) => { for (let r = 0; r < 4; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r && x + i > 1 && y + j > 1 && x + i < N - 1 && y + j < N - 1 && free(x + i, y + j)) return addUnit(S, p, type, x + i, y + j); return null; };
+  const rng = makeRng(S.seed ^ 0x2f6b31), N = S.N, own = S.rule.own?.start || {}, free = (x, y) => S.paths.open(x | 0, y | 0, 98), from = (x, y) => { let q = 1e9; for (const s of S.starts) q = Math.min(q, (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y)); return Math.sqrt(q); };
+  const put = (type, x, y, p = -1) => { if (own.animals === false) return null; for (let r = 0; r < 4; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r && x + i > 1 && y + j > 1 && x + i < N - 1 && y + j < N - 1 && free(x + i, y + j)) return addUnit(S, p, type, x + i, y + j); return null; };
   for (const p of S.players) { const s = S.starts[p.id]; if (!s) continue; for (let i = 0; i < 4; i++) put('sheep', s.x - 3.5 + (i & 1) * 0.8, s.y + 0.5 + (i >> 1) * 0.8, p.id); const ex = s.x < N / 2 ? 1 : -1, ey = s.y < N / 2 ? 1 : -1; put('boar', s.x + ex * 13.5, s.y - ey * 10.5); put('boar', s.x - ex * 9.5, s.y + ey * 12.5); for (let i = 0; i < 4; i++) put('deer', s.x + ex * (16 + (i & 1)), s.y + ey * (9 + (i >> 1))); }
   const spots = (many, gap, tries, f) => { const at = []; for (let t = 0; t < tries && at.length < many; t++) { const x = 4.5 + rng.int(N - 9), y = 4.5 + rng.int(N - 9); if (!free(x, y) || from(x, y) < gap || at.some((q) => (q[0] - x) * (q[0] - x) + (q[1] - y) * (q[1] - y) < 90)) continue; at.push([x, y]); f(x, y); } };
   spots(S.players.length * 2 + 2, 17, 400, (x, y) => { put('sheep', x, y); put('sheep', x + 0.8, y); }); spots(S.players.length + 1, 22, 300, (x, y) => { for (let i = 0; i < 3; i++) put('deer', x + i * 0.9, y); });
-  const D = S.starts[0] && !S.built?.length && S.paths.field(98, S.starts[0].x, S.starts[0].y + 3, 1, 1); spots(3 + (S.players.length >> 1), Math.min(20, N * 0.2), 900, (x, y) => { if (D && D[(y | 0) * N + (x | 0)] >= 1e9) return; S.relics.push({ id: S.relics.length + 1, x, y, by: 0, in: 0 }); });
+  if (own.relics === false) return; const D = S.starts[0] && !S.built?.length && S.paths.field(98, S.starts[0].x, S.starts[0].y + 3, 1, 1); spots(3 + (S.players.length >> 1), Math.min(20, N * 0.2), 900, (x, y) => { if (D && D[(y | 0) * N + (x | 0)] >= 1e9) return; S.relics.push({ id: S.relics.length + 1, x, y, by: 0, in: 0 }); });
 }
 
 // ── numbers after realm and studies ─────────────────────────────────────────────────────────────
 const change = (st, mods, id, cls) => { for (const m of mods) if (m.on === 'all' || m.on === id || m.on === cls || (m.on === 'own' && UNITS[id]?.ownOf)) st[m.key] = (st[m.key] ?? (m.key.startsWith('cost_') ? 1 : 0)) * m.mul + m.add; };
+/** What the ages after the fourth make of a castle: how many times sturdier, and how much more its guns do, its armour stops and its reach is. */
+const AGED = [[1, 0, 0, 0], [1.1, 2, 1, 0], [1.2, 4, 2, 0.5], [1.35, 7, 4, 1], [1.55, 11, 6, 1]];
 export function stat(S, p, type) {
-  const P = S.players[p]; if (P.stats[type]) return P.stats[type];
+  const P = S.players[p], had = P.stats[type]; if (had && (!had.aged || had.tier === Math.max(0, P.charter - 4))) return had;
   const base = type === 'eco' ? ECO : UNITS[type] || BUILDINGS[type], st = { ...base }, cls = type === 'eco' ? 'eco' : base.cls;
   change(st, REALMS[P.realm].mods, type, cls); for (const t of Object.keys(TECHS)) if (P.techs[t]) change(st, (t === 'lore' ? REALMS[P.realm].lore : TECHS[t]).mods || [], type, cls);
   if (type === 'eco' && S.rule.brisk) for (const k of ['grain', 'timber', 'stone', 'silver', 'build', 'study', 'train', 'settler']) st[k] *= S.rule.brisk;
+  if (S.own) reshape(S, p, type, st);
+  if (st.aged) { const t = Math.min(4, Math.max(0, P.charter - 4)), [h, a, w, r] = AGED[t]; st.tier = t; st.hp *= h; st.atk += a; st.melee += w; st.pierce += w; st.range += r; }
   if (st.min && BUILDINGS[type] && stat(S, p, 'eco').pits) st.min = 0; if (st.hp) st.hp = Math.round(st.hp); return (P.stats[type] = st);
 }
 /** What a unit or a building is called after its improvements. */
@@ -90,8 +100,10 @@ export const nameOf = (S, p, type) => { const d = UNITS[type] || BUILDINGS[type]
 export const ownUnit = (S, p) => 'own_' + S.players[p].realm;
 export function costOf(S, p, id) {
   const e = stat(S, p, 'eco'); if (id === 'charter') { const c = CHARTERS[S.players[p].charter + 1]; return c ? c.cost.map((v) => Math.round(v * (e.cost_charter ?? 1))) : null; }
-  const d = UNITS[id] || BUILDINGS[id] || TECHS[id]; let k = costMod(S, p, id); if (d.engine) k *= costMod(S, p, 'engine'); if (d.cls === 'foot' || d.cls === 'guard' || d.cls === 'rifle' || d.cls === 'grenade') k *= costMod(S, p, 'foot'); if (d.sea) k *= costMod(S, p, 'ship'); return d.cost.map((v) => Math.round(v * k));
+  const d = UNITS[id] || BUILDINGS[id] || TECHS[id]; let k = costMod(S, p, id); if (d.engine) k *= costMod(S, p, 'engine'); if (d.cls === 'foot' || d.cls === 'guard' || d.cls === 'rifle' || d.cls === 'grenade') k *= costMod(S, p, 'foot'); if (d.sea) k *= costMod(S, p, 'ship'); if (S.own && !TECHS[id]) k *= stat(S, p, id).dear ?? 1; return d.cost.map((v) => Math.round(v * k));
 }
+/** Seconds to train or to build something: only game types that players make change it. */
+export const timeOf = (S, p, id) => (UNITS[id] || BUILDINGS[id]).time * (S.own ? stat(S, p, id).slow ?? 1 : 1);
 const costMod = (S, p, id) => stat(S, p, 'eco')['cost_' + id] ?? 1;
 export const canPay = (P, c) => c.every((v, i) => P.res[i] >= v);
 export const pay = (P, c, sign = -1) => c.forEach((v, i) => { P.res[i] += sign * v; });
@@ -103,7 +115,7 @@ const WEIGHT = { keep: 2, plant: 2, airfield: 2, lab: 2 };
 export const proof = (S, p) => { const P = S.players[p]; let n = 0; for (const t of PROOF[P.charter] || []) if (P.has[t]) n += WEIGHT[t] || 1; return n; };
 /** What still stands in the way of something: null when nothing does. never = this realm or this match does not have it at all. */
 export function why(S, p, id) {
-  const P = S.players[p]; if (S.tale?.only && p === 0 && !S.tale.only.includes(id)) return { never: true }; if (id === 'charter') return P.charter >= S.last || !CHARTERS[P.charter + 1] ? { never: true } : P.advancing ? { busy: true } : proof(S, p) < 2 ? { proof: 2 - proof(S, p) } : null;
+  const P = S.players[p]; if (S.tale?.only && p === 0 && !S.tale.only.includes(id)) return { never: true }; if (S.own && barred(S, p, id)) return { never: true }; if (id === 'charter') return P.charter >= S.last || !CHARTERS[P.charter + 1] ? { never: true } : P.advancing ? { busy: true } : proof(S, p) < 2 ? { proof: 2 - proof(S, p) } : null;
   const d = UNITS[id] || BUILDINGS[id] || TECHS[id]; if (!d || (d.only && !d.only.includes(P.realm)) || (d.ownOf && d.ownOf !== P.realm) || (d.harsh && !S.harsh) || d.cls === 'beast' || d.cls === 'crown' || d.hero || (d.charter || 1) > S.last || P.charter > (d.until ?? UNITS[d.unit]?.until ?? 99) || (id === 'elite' && P.charter > 4)) return { never: true };
   if ((d.charter || 1) > P.charter && !(id === 'hall' && !P.halls)) return { charter: d.charter }; /* whoever has no Town Center may raise one in any age */ if (TECHS[id]) { if (P.techs[id]) return { done: true }; if (P['doing_' + id]) return { busy: true }; return d.needs && !P.techs[d.needs] ? { needs: d.needs } : null; }
   if (d.after && !P.has[d.after]) return { after: d.after }; return d.tech && !P.techs[d.tech] ? { needs: d.tech } : null;
@@ -115,7 +127,7 @@ export function addUnit(S, p, type, x, y) {
   S.ents.push(e); S.byId.set(e.id, e); return e;
 }
 export function addBuilding(S, p, type, x, y, done = false) {
-  const st = stat(S, p, type), n = st.size, e = { id: S.nextId++, unit: false, p, type, cls: st.cls, tx: x, ty: y, size: n, x: x + n / 2, y: y + n / 2, hp: done ? st.hp : Math.max(1, st.hp * 0.08), done, progress: done ? 1 : 0, queue: [], cd: 0, rally: null, worker: 0, hands: 0, lit: 0, guests: st.room ? [] : null, relics: 0, sky: 0, air: false, to: null, hid: 0, armed: '', left: type === 'field' ? stat(S, p, 'eco').harvest : type === 'fishtrap' ? TRAP : 0 };
+  const st = stat(S, p, type), n = st.size, e = { id: S.nextId++, unit: false, p, type, cls: st.cls, tx: x, ty: y, size: n, x: x + n / 2, y: y + n / 2, hp: done ? st.hp : Math.max(1, st.hp * 0.08), done, progress: done ? 1 : 0, queue: [], cd: 0, rally: null, worker: 0, hands: 0, lit: 0, guests: st.room ? [] : null, relics: 0, sky: 0, air: false, to: null, hid: 0, armed: '', era: st.aged ? st.tier : 0, left: type === 'field' ? stat(S, p, 'eco').harvest : type === 'fishtrap' ? TRAP : 0 };
   S.ents.push(e); S.byId.set(e.id, e); for (let j = y; j < y + n; j++) for (let i = x; i < x + n; i++) { const k = j * S.N + i; S.at[k] = e.id; if (!st.flat) S.solid[k] = st.gate ? 2 + S.players[p].team : 1; }
   if (!st.flat) S.ver++; return e;
 }
@@ -162,7 +174,7 @@ function remove(S, e) {
 function count(S) {
   for (const P of S.players) { P.pop = 0; P.cap = 0; P.halls = 0; P.folk = 0; P.has = {}; }
   for (const e of S.ents) { const P = S.players[e.p]; if (e.type === 'hall') P.halls++; if (e.unit) { P.pop += UNITS[e.type].pop; if (e.cls === 'folk') P.folk++; } else if (e.done) { P.has[e.type] = (P.has[e.type] || 0) + 1; P.cap += (BUILDINGS[e.type].pop || 0) + (e.type === 'cottage' ? stat(S, e.p, 'eco').cottage : 0); } }
-  for (const P of S.players) P.cap = Math.min(S.limit, P.cap);
+  const more = S.rule.room || 0; for (const P of S.players) P.cap = Math.min(S.limit, P.cap + more);
 }
 function regrid(S) { for (const c of S.grid) c.length = 0; for (const e of S.ents) if (e.unit && !e.in) S.grid[(e.y / CELL | 0) * S.G + (e.x / CELL | 0)].push(e); }
 /** Only the buildings, in the order they stand in S.ents, of everybody (-1) or of one player: whoever looks for one need not go through all the people. Made anew when something comes or goes. */
@@ -179,7 +191,7 @@ export function gap(e, t) {
   return Math.max(0, rectGap(e.x, e.y, t.air ? t.x - t.size / 2 : t.tx, t.air ? t.y - t.size / 2 : t.ty, t.size, t.size) - (e.r || 0));
 }
 function rectGap(x, y, rx, ry, w, h) { const dx = Math.max(rx - x, 0, x - rx - w), dy = Math.max(ry - y, 0, y - ry - h); return Math.sqrt(dx * dx + dy * dy); }
-export const foes = (S, a, b) => a >= 0 && b >= 0 && S.players[a].team !== S.players[b].team && !S.truce;
+export const foes = (S, a, b) => a !== -1 && b !== -1 && S.players[a].team !== S.players[b].team && !S.truce;
 /** Rolling ground counts: from above a blow lands harder. */
 const tall = (S, x, y) => S.height[Math.round(y) * (S.N + 1) + Math.round(x)] || 0;
 
@@ -222,7 +234,7 @@ function hurt(S, by, byType, t, k = 1) {
   if (t.hp <= 0 || t.in) return; if (safe(t)) { t.hitAt = S.tick; if (S.tick - (t.rang ?? -99) > 12) { t.rang = S.tick; S.events.push({ k: 'held', x: t.x, y: t.y, id: t.id }); } } const a = stat(S, by.p, byType), d = stat(S, t.p, t.type), far = (a.range || 0) >= 2; let raw = a.atk * k * versus(hits(a), d); if (t.sea && !by.unit && stat(S, by.p, 'eco').heated) raw *= 1.5; if (!t.unit) { const e = stat(S, by.p, 'eco'); if (a.engine) raw *= e.siege; else if (a.cls === 'folk') raw += e.sap; else if (a.cls === 'foot' || a.cls === 'guard') raw += e.arson; if (a.cls === 'ram' && by.guests) raw *= 1 + 0.12 * by.guests.length; } if (a.fury && by.unit) raw *= 1 + a.fury * (1 - Math.max(0, by.hp) / a.hp); if (by.x != null) { const up = tall(S, by.x, by.y) - tall(S, t.x, t.y); if (up > 0.55) raw *= 1.25; else if (up < -0.55) raw *= 0.8; }
   t.hp -= Math.max(1, raw - (far && !THROWS[hits(a)] ? d.pierce : d.melee)) * (safe(t) ? DOORS.hit : 1); t.hitAt = S.tick; t.hitBy = by.id; if (S.tick - (S.players[t.p].alarm || -999) > 200) { S.players[t.p].alarm = S.tick; S.events.push({ k: 'attacked', p: t.p, x: t.x, y: t.y }); }
   if (t.hp > 0) { if (t.unit && t.order.k === 'idle' && (soldier(t) || t.type === 'boar') && !t.hold && t.stance !== 3 && by.hp > 0 && by.id && reaches(d, by) && !hidden(S, by, t.p)) t.order = { k: 'attack', t: by.id, home: [t.x, t.y] }; return; }
-  const A = S.players[by.p], D = S.players[t.p]; if (t.unit) { A.tally.killed++; D.tally.lost++; } else A.tally.razed++; S.events.push({ k: t.unit ? 'die' : 'fall', id: t.id, p: t.p, type: t.type, x: t.x, y: t.y, dx: t.dx, dy: t.dy, size: t.size });
+  const A = S.players[by.p], D = S.players[t.p]; if (t.unit) { A.tally.killed++; D.tally.lost++; } else A.tally.razed++; S.events.push({ k: t.unit ? 'die' : 'fall', id: t.id, p: t.p, by: by.p, type: t.type, x: t.x, y: t.y, dx: t.dx, dy: t.dy, size: t.size });
 }
 /** A shot at a target, or at bare ground (t = null). */
 function loose(S, e, st, t, x, y, f = 1, late = 0) { const dx = x - e.x, dy = y - e.y, d = Math.sqrt(dx * dx + dy * dy), kind = firesOf(st), fly = kind === 'thermo' ? FALL : Math.max(2, Math.round(d / (FLIGHT[kind] || 13) * TPS)) + late; S.shots.push({ id: S.nextId++, p: e.p, by: e.id, byType: e.type, t: t ? t.id : 0, x0: e.x, y0: e.y, x1: x, y1: y, at: S.tick + late, end: S.tick + fly, kind, hp: e.hp, f }); }
@@ -234,8 +246,8 @@ function strip(S, u) { let best = null, bd = 1e9; for (const b of S.ents) if (b.
 /** A thermobaric bomb: a cloud of fuel that burns all at once. The pressure goes round corners and into every room, so whoever shelters in a building is hurt as well; trees fall, and one's own people are not spared. Behind closed blast doors nobody is hurt, and little of it reaches the building. */
 function thermobaric(S, by, s, st) {
   const R = st.splash, q = { x: s.x1, y: s.y1 }; for (const e of S.ents.slice()) {
-    if (e.hp <= 0 || e.in || e.air || e.under || e.p < 0 && !e.unit) continue; const d = gap(q, e); if (d >= R) continue; const k = 1 - 0.6 * d / R; if (e.p < 0 || S.players[e.p].team === S.players[s.p].team) { if (e.p >= 0 && !S.truce && e.id !== s.by && d < R * 0.7) bruise(S, by, s.byType, e); continue; } if (S.truce) continue;
-    hurt(S, by, s.byType, e, k * s.f); if (e.guests?.length && !e.unit && !safe(e)) for (const i of e.guests.slice()) { const u = S.byId.get(i); if (!u || u.hp <= 0) continue; u.hp -= st.atk * 0.4 * k; u.hitAt = S.tick; if (u.hp <= 0) { S.players[u.p].tally.lost++; S.players[s.p].tally.killed++; } }
+    if (e.hp <= 0 || e.in || e.air || e.under || e.p < 0 && !e.unit) continue; const d = gap(q, e); if (d >= R) continue; const k = 1 - 0.6 * d / R; if (e.p === -1 || S.players[e.p].team === S.players[s.p].team) { if (e.p >= 0 && !S.truce && e.id !== s.by && d < R * 0.7) bruise(S, by, s.byType, e); continue; } if (S.truce) continue;
+    hurt(S, by, s.byType, e, k * s.f); if (e.guests?.length && !e.unit && !safe(e)) for (const i of e.guests.slice()) { const u = S.byId.get(i); if (!u || u.hp <= 0) continue; u.hp -= st.atk * 0.4 * k; u.hitAt = S.tick; if (u.hp <= 0) { S.players[u.p].tally.lost++; S.players[s.p].tally.killed++; if (S.own) S.events.push({ k: 'die', id: u.id, p: u.p, by: s.p, type: u.type, x: u.x, y: u.y, dx: u.dx, dy: u.dy, blast: true }); } }
   }
   raze(S, s.x1, s.y1, R * 0.9); S.events.push({ k: 'land', kind: 'thermo', x: s.x1, y: s.y1, r: R });
 }
@@ -323,8 +335,8 @@ function afterBuild(S, u, b) {
 }
 
 /** A beast becomes meat that lies on the ground and is gathered like berries. */
-function butcher(S, t) {
-  t.hp = 0; S.events.push({ k: 'die', id: t.id, p: t.p, type: t.type, x: t.x, y: t.y, dx: t.dx, dy: t.dy }); const cx = t.x | 0, cy = t.y | 0;
+function butcher(S, t, by = -1) {
+  t.hp = 0; S.events.push({ k: 'die', id: t.id, p: t.p, by, type: t.type, x: t.x, y: t.y, dx: t.dx, dy: t.dy }); const cx = t.x | 0, cy = t.y | 0;
   for (let r = 0; r < 4; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const x = cx + i, y = cy + j, k = y * S.N + x; if (!S.paths.open(x, y, 98) || S.at[k]) continue; S.nodeK[k] = K.MEAT; S.nodeA[k] = UNITS[t.type].food; S.events.push({ k: 'meat', i: k, x, y, type: t.type }); return k; } return -1;
 }
 function graze(S, u) {
@@ -369,7 +381,7 @@ function updateUnit(S, u) {
     }
     case 'hunt': {
       const t = S.byId.get(o.t); if (!t || t.hp <= 0) { const i = nearestNode(S, u.x, u.y, K.MEAT, 5); if (i >= 0) u.order = { k: 'gather', i, kind: K.MEAT }; else next(S, u); break; } const reach = t.type === 'deer' ? 3.6 : t.type === 'boar' ? 2.4 : 0.35, d = gap(u, t);
-      if (d > reach) { if (d < 6 && S.paths.clear(u.x, u.y, t.x, t.y, side(S, u))) walk(S, u, t.x, t.y); else goTo(S, u, t.x | 0, t.y | 0, 1, 1, 0); if (u.stuck > 200) next(S, u); break; } u.dx = t.x - u.x; u.dy = t.y - u.y; u.stuck = 0; if (u.cd > 0) { act(S, u, 'work'); break; } u.cd = 30; act(S, u, 'work'); t.hp -= 6; t.hitAt = S.tick; S.events.push({ k: 'clash', kind: 'folk', x: t.x, y: t.y }); if (t.hp <= 0) { const i = butcher(S, t); if (i >= 0) u.order = { k: 'gather', i, kind: K.MEAT }; else next(S, u); } else if (t.type === 'boar' && t.order.k === 'idle') t.order = { k: 'attack', t: u.id, home: [t.x, t.y], leash: 100 }; break;
+      if (d > reach) { if (d < 6 && S.paths.clear(u.x, u.y, t.x, t.y, side(S, u))) walk(S, u, t.x, t.y); else goTo(S, u, t.x | 0, t.y | 0, 1, 1, 0); if (u.stuck > 200) next(S, u); break; } u.dx = t.x - u.x; u.dy = t.y - u.y; u.stuck = 0; if (u.cd > 0) { act(S, u, 'work'); break; } u.cd = 30; act(S, u, 'work'); t.hp -= 6; t.hitAt = S.tick; S.events.push({ k: 'clash', kind: 'folk', x: t.x, y: t.y }); if (t.hp <= 0) { const i = butcher(S, t, u.p); if (i >= 0) u.order = { k: 'gather', i, kind: K.MEAT }; else next(S, u); } else if (t.type === 'boar' && t.order.k === 'idle') t.order = { k: 'attack', t: u.id, home: [t.x, t.y], leash: 100 }; break;
     }
     case 'haul': {
       if (o.wait > S.tick) { act(S, u, 'idle'); u.stuck = 0; break; }
@@ -421,7 +433,7 @@ function updateUnit(S, u) {
     }
     case 'build': {
       const b = S.byId.get(o.b), full = b && stat(S, b.p, b.type).hp; if (b && b.done && !works(b)) { next(S, u); break; } if (!b || b.hp <= 0 || (b.done && b.hp >= full)) { b && b.hp > 0 ? afterBuild(S, u, b) : next(S, u); break; } const flat = BUILDINGS[b.type].flat;
-      const reach = b.type === 'railbridge' ? RAIL.span : 0; /* built out from the bank */ if (!goTo(S, u, b.tx - reach, b.ty - reach, b.size + reach * 2, b.size + reach * 2, u.r + (flat ? 0.05 : 0.22))) { if (u.stuck > 260) { if (!b.done && S.tick - (b.cut ?? -999) > 400) { b.cut = S.tick; S.events.push({ k: 'noway', p: u.p, x: b.x, y: b.y }); } next(S, u); } break; } act(S, u, 'work'); u.dx = b.x - u.x; u.dy = b.y - u.y; const e = stat(S, u.p, 'eco'), v = (S.players[u.p].quick ? 25 : 1) * (b.hands++ ? 0.5 : 1) * e.build / (BUILDINGS[b.type].time * TPS);
+      const reach = b.type === 'railbridge' ? RAIL.span : 0; /* built out from the bank */ if (!goTo(S, u, b.tx - reach, b.ty - reach, b.size + reach * 2, b.size + reach * 2, u.r + (flat ? 0.05 : 0.22))) { if (u.stuck > 260) { if (!b.done && S.tick - (b.cut ?? -999) > 400) { b.cut = S.tick; S.events.push({ k: 'noway', p: u.p, x: b.x, y: b.y }); } next(S, u); } break; } act(S, u, 'work'); u.dx = b.x - u.x; u.dy = b.y - u.y; const e = stat(S, u.p, 'eco'), v = (S.players[u.p].quick ? 25 : 1) * (b.hands++ ? 0.5 : 1) * e.build / (timeOf(S, b.p, b.type) * TPS);
       if (b.done) { const P = S.players[u.p]; if (P.res[1] <= 0) break; P.res[1] = Math.max(0, P.res[1] - v * 40); b.hp = Math.min(full, b.hp + full * v); break; }
       b.progress += v; b.hp = Math.min(full, b.hp + full * 0.92 * v); if (b.progress >= 1) { b.done = true; b.progress = 1; S.events.push({ k: 'built', id: b.id, p: b.p, type: b.type, x: b.x, y: b.y }); if (b.type === 'beacon') { b.lit = S.tick; S.events.push({ k: 'beacon', p: b.p, x: b.x, y: b.y }); } afterBuild(S, u, b); } break;
     }
@@ -438,8 +450,8 @@ function herd(S, u, r) { let best = null, bd = r; for (const e of S.ents) if (e.
 export function warm(S, u) { for (const w of S.fires) if (S.players[w.p].team === S.players[u.p].team) { const dx = w.x - u.x, dy = w.y - u.y; if (dx * dx + dy * dy < w.r * w.r) return true; } return false; }
 
 function updateBuilding(S, b) {
-  b.hands = 0; if (!b.done) return; const st = stat(S, b.p, b.type), P = S.players[b.p], open = selfCare(S, b, st); if (b.cd > 0) b.cd--; if (b.aim) ready(S, b); if ((S.tick + b.id) % TPS === 0 && b.hp < st.hp && S.tick - (b.hitAt ?? -999) > 200 && stat(S, b.p, 'eco').grow) b.hp = Math.min(st.hp, b.hp + st.hp * 0.004);
-  if (st.atk && open && b.cd <= 0 && (S.tick + b.id) % 5 === 0) { const t = seek(S, b, st.range, false); if (t) { strike(S, b, st, t); if (b.guests) { let n = 0; for (const i of b.guests) if (SHOOTER[S.byId.get(i)?.cls]) n++; n = (st.volley || 0) + Math.min(n, stat(S, b.p, 'eco').arrows); for (let i = 0; i < n; i++) loose(S, b, st, t, t.x, t.y, 0.7, 1 + i * 2); } } }
+  b.hands = 0; if (!b.done) return; const st = stat(S, b.p, b.type), P = S.players[b.p]; if (st.aged && b.era !== st.tier) { b.hp *= AGED[st.tier][0] / AGED[b.era][0]; b.era = st.tier; } const open = selfCare(S, b, st); if (b.cd > 0) b.cd--; if (b.aim) ready(S, b); if ((S.tick + b.id) % TPS === 0 && b.hp < st.hp && S.tick - (b.hitAt ?? -999) > 200 && stat(S, b.p, 'eco').grow) b.hp = Math.min(st.hp, b.hp + st.hp * 0.004);
+  if (st.atk && open && b.cd <= 0 && (S.tick + b.id) % 5 === 0) { const t = seek(S, b, st.range, false); if (t) { strike(S, b, st, t); if (b.guests) { let n = 0; for (const i of b.guests) if (SHOOTER[S.byId.get(i)?.cls]) n++; const own = st.volley || 0; n = own + Math.min(n, stat(S, b.p, 'eco').arrows); for (let i = 0; i < n; i++) loose(S, b, st, t, t.x, t.y, i < own ? 1 : 0.7, 1 + i * 2); } } }
   if (b.relics && S.tick % TPS === 0) { P.res[3] += 0.5 * b.relics; P.tally.gathered += 0.5 * b.relics; }
   const q = b.queue[0]; if (!q || !open || P.revolt) return; if (q.left > 0) { const e = stat(S, b.p, 'eco'); q.left -= P.quick ? 40 : q.nuke ? 1 : q.tech ? e.study : q.type === 'settler' ? e.settler * (P.techs.drill ? 1 : 1) : e.train; if (q.left > 0) return; }
   if (q.nuke) { b.queue.shift(); b.armed = q.nuke; S.events.push({ k: 'armed', p: b.p, id: b.id, x: b.x, y: b.y }); return; }
@@ -505,17 +517,20 @@ export function apply(S, c) {
     case 'stance': if (![0, 1, 2, 3].includes(c.v)) return false; for (const u of mine(c.ids)) if (soldier(u)) { u.stance = c.v; u.hold = c.v === 2; if (c.v === 3) { const fight = (q) => q.k === 'attack' || q.k === 'shell'; u.queue = u.queue.filter((q) => !fight(q)); if (fight(u.order)) next(S, u); } } return true; // peace: every fight ends at once, also one that was ordered
     case 'bell': return ring(S, P, !!c.on);
     case 'leave': { const h = S.byId.get(c.b); if (!h || h.hp <= 0 || !h.guests?.length || (!h.unit && !works(h))) return false; const own = h.guests.filter((i) => (h.p === c.p || S.byId.get(i)?.p === c.p) && (!Array.isArray(c.ids) || c.ids.includes(i))); return goOut(S, h, own) > 0; }
+    // A place is marked for the others: for the own side, or for everybody (ui/chime.js). Computers of the same side come and help there (ai.js).
+    case 'chime': { const x = Number(c.x), y = Number(c.y); if (!P.alive || !(x >= 0 && y >= 0 && x <= S.N && y <= S.N) || S.tick - (P.rang ?? -99) < 30) return false; P.rang = S.tick; for (const q of S.players) if (q !== P && q.ai && q.alive && q.team === P.team) q.call = { x, y, t: S.tick }; S.events.push({ k: 'chime', p: P.id, x, y, all: c.to === 'all' }); return true; }
     case 'gift': { const to = S.players[c.to], n = Math.floor(c.n); if (!to || c.to < 0 || to === P || !to.alive || to.team !== P.team || !(c.res >= 0 && c.res < 4) || (c.res | 0) !== c.res || !(n > 0) || P.res[c.res] < n || !S.ents.some((e) => e.type === 'market' && e.p === c.p && e.done && e.hp > 0)) return false; P.res[c.res] -= n; const got = Math.round(n * (1 - 0.25 * stat(S, c.p, 'eco').gift)); to.res[c.res] += got; S.events.push({ k: 'gift', p: c.to, from: c.p, res: c.res, n: got }); return true; }
     case 'build': {
       const d = BUILDINGS[c.type], us = mine(c.ids).filter((u) => (d?.afloat ? u.type === 'fishboat' : u.cls === 'folk') && !u.in); if (!d || !us.length || !allowed(S, c.p, c.type)) return false; const cost = costOf(S, c.p, c.type), spots = (d.wall || d.track) && Array.isArray(c.line) ? c.line.slice(0, d.track ? RAIL.most : 60) : [[c.x, c.y]]; let first = true; if (d.track) return lay(S, c, us, spots);
       for (const [x, y] of spots) { if (!Number.isInteger(x) || !Number.isInteger(y) || !canPay(P, cost) || !canPlace(S, c.p, c.type, x, y)) continue; pay(P, cost); if (d.gate) { const w = S.byId.get(S.at[y * S.N + x]); if (w) { S.ents.splice(S.ents.indexOf(w), 1); remove(S, w); } } const e = addBuilding(S, c.p, c.type, x, y); for (const u of us) { const o = { k: 'build', b: e.id }; if (first && !c.add) { const job = u.order.k === 'drop' ? u.order.then : u.order; u.queue.length = 0; u.order = o; u.way = null; u.stuck = 0; if (job && (job.k === 'gather' || job.k === 'farm') && !d.drop && !d.flat) u.queue.push(job); /* back to the old work afterwards */ } else if (u.queue.length < 64) u.queue.push(o); } first = false; } return !first;
     }
-    case 'train': { if (!own || !b.done || b.queue.length >= 10) return false; const type = c.type === 'own' ? ownUnit(S, c.p) : c.type, d = UNITS[type]; if (!d || !allowed(S, c.p, type) || !BUILDINGS[b.type].trains?.includes(d.ownOf ? 'own' : type)) return false; const cost = costOf(S, c.p, type); if (!canPay(P, cost)) return false; pay(P, cost); b.queue.push({ type, left: d.time * TPS, all: d.time * TPS, cost }); return true; }
+    case 'train': { if (!own || !b.done || b.queue.length >= 10) return false; const type = c.type === 'own' ? ownUnit(S, c.p) : c.type, d = UNITS[type]; if (!d || !allowed(S, c.p, type) || !BUILDINGS[b.type].trains?.includes(d.ownOf ? 'own' : type)) return false; const cost = costOf(S, c.p, type); if (!canPay(P, cost)) return false; pay(P, cost); const time = timeOf(S, c.p, type) * TPS; b.queue.push({ type, left: time, all: time, cost }); return true; }
     case 'study': { if (!own || !b.done || b.queue.length >= 10 || !BUILDINGS[b.type].techs?.includes(c.tech) || !allowed(S, c.p, c.tech)) return false; const cost = costOf(S, c.p, c.tech); if (!cost || !canPay(P, cost)) return false; pay(P, cost); const time = (c.tech === 'charter' ? CHARTERS[P.charter + 1] : TECHS[c.tech]).time * TPS; if (c.tech === 'charter') P.advancing = true; else P['doing_' + c.tech] = true; b.queue.push({ tech: c.tech, left: time, all: time, cost }); return true; }
     case 'cancel': { if (!own || !Number.isInteger(c.n)) return false; const q = b.queue[c.n]; if (!q) return false; b.queue.splice(c.n, 1); pay(P, q.cost, 1); if (q.nuke) P.nukes--; if (q.tech === 'charter') P.advancing = false; else if (q.tech) P['doing_' + q.tech] = false; return true; }
     case 'rally': if (!own) return false; b.rally = c.x == null ? null : { x: c.x, y: c.y, id: c.id || 0 }; return true;
     case 'raze': { const e = S.byId.get(c.id); if (!e || e.p !== c.p || (S.crown && e.type === 'regent')) return false; e.calm = e.hp > stat(S, e.p, e.type).hp * 0.5; if (!e.unit && !e.done) pay(P, costOf(S, c.p, e.type).map((v) => Math.round(v * (1 - e.progress))), 1); e.hp = 0; S.events.push({ k: e.unit ? 'die' : 'fall', id: e.id, p: e.p, type: e.type, x: e.x, y: e.y, dx: e.dx, dy: e.dy, size: e.size }); return true; }
     case 'trade': { const { give, get } = c; if (!(give >= 0 && give < 4 && get >= 0 && get < 4) || give === get || (give | 0) !== give || (get | 0) !== get || P.res[give] < 100 || !S.ents.some((e) => e.type === 'market' && e.p === c.p && e.done && e.hp > 0)) return false; const fee = feeFor(S, c.p, 0.3 * stat(S, c.p, 'eco').fee), k = S.price[give] / S.price[get] * (1 - fee); P.res[give] -= 100; P.res[get] += Math.round(100 * k); if (give < 3) S.price[give] = Math.max(0.2, S.price[give] - 0.03); if (get < 3) S.price[get] = Math.min(9, S.price[get] + 0.03); return true; /* gold itself has no price */ }
+    case 'rule': return S.own && !S.tale ? press(S, P, c, HANDS) : false; // a button of a game type somebody made
     case 'lend': case 'borrow': case 'answer': case 'repay': return deal(S, P, c);
     case 'cheat': return S.cheats ? cheat(S, P, c) : false;
     case 'tale': return S.tale ? fate(S, c, TELLER) : false;
@@ -529,6 +544,8 @@ export function apply(S, c) {
   }
 }
 
+/** What a game type may do to the match (own.js). */
+export const HANDS = { stat, addUnit, addBuilding, canPlace, order, soldier, smite, fall, health, score, open: (S, d, P, x, y) => S.paths.open(x, y, medium(d, P.team)) };
 const TELLER = { stat, addUnit, addBuilding, canPlace, farewell, remove, count, turn, open: (S, d, P, x, y) => S.paths.open(x, y, medium(d, P.team)) };
 /** Help for trying things out, where the match allows it. what: goods (res -1 = all, n), age, techs, quick, units (type, n, x, y, to), finish, heal, hush, slay (id), win. */
 /** Whoever runs the place steps in: such an order comes from the referee, never from a player. hush: nobody is told. */
@@ -570,7 +587,7 @@ function cheat(S, P, c) {
 export function step(S, commands = []) {
   S.events.length = 0; BUSY.delete(S); S.price ||= [1, 1, 1.3, 1]; if (S.tick % 600 === 0) for (let i = 0; i < 3; i++) S.price[i] += ((i === 2 ? 1.3 : 1) - S.price[i]) * 0.06;      // markets forget slowly
   if (S.over) { S.tick++; return S; }
-  const YEAR = S.cal.year, y = S.tick % YEAR; let season = 3; while (y < S.cal.from[season]) season--; if (S.tick && y === S.cal.from[season]) { S.season = season; S.year = (S.tick / YEAR | 0) + 1; if (S.truce && season === 0) { S.truce = false; S.events.push({ k: 'truce' }); } S.events.push({ k: 'season', season, year: S.year }); if (S.harsh && (season === 3) !== S.frozen) { S.frozen = season === 3; S.ver++; S.events.push({ k: S.frozen ? 'freeze' : 'thaw' }); } }
+  const YEAR = S.cal.year, y = S.tick % YEAR; let season = 3; while (y < S.cal.from[season]) season--; if (S.tick && y === S.cal.from[season]) { S.season = season; S.year = (S.tick / YEAR | 0) + 1; if (S.truce && season === 0 && !S.own?.calm) { S.truce = false; S.events.push({ k: 'truce' }); } S.events.push({ k: 'season', season, year: S.year }); if (S.harsh && (season === 3) !== S.frozen) { S.frozen = season === 3; S.ver++; S.events.push({ k: S.frozen ? 'freeze' : 'thaw' }); } }
   if (S.harsh && y === S.cal.from[3] - WARN) S.events.push({ k: 'freezing' }); if (S.harsh && y === YEAR - WARN && S.tick) S.events.push({ k: 'thawing' });
   regrid(S); S.fires = []; for (const e of S.ents) { const w = (e.unit ? UNITS : BUILDINGS)[e.type].warm; if (w && (e.unit || e.done)) S.fires.push({ x: e.x, y: e.y, r: w, p: e.p }); }
   for (const c of commands) apply(S, c);
@@ -581,7 +598,7 @@ export function step(S, commands = []) {
     if (s.kind === 'thermo') thermobaric(S, by, s, st); else if (st.splash) { for (const o of near(S, s.x1, s.y1, st.splash + 0.6).slice()) if (foes(S, s.p, o.p)) { const dx = o.x - s.x1, dy = o.y - s.y1; if (dx * dx + dy * dy < (st.splash + o.r) * (st.splash + o.r)) hurt(S, by, s.byType, o, s.f); } else if (s.kind === 'mango' && !S.truce && o.p >= 0 && o.id !== s.by) { const dx = o.x - s.x1, dy = o.y - s.y1; if (dx * dx + dy * dy < st.splash * st.splash * 0.5) bruise(S, by, s.byType, o); } const b = t && !t.unit ? t : !s.t ? S.byId.get(S.at[(s.y1 | 0) * S.N + (s.x1 | 0)]) : null; if (b && foes(S, s.p, b.p)) hurt(S, by, s.byType, b, s.f); if (!s.t && (s.kind === 'stone' || s.kind === 'shell' || (s.kind === 'mango' && st.tier))) { const k = (s.y1 | 0) * S.N + (s.x1 | 0); if (S.nodeK[k] === K.TREE) { S.nodeK[k] = 0; S.nodeA[k] = 0; S.loose++; S.events.push({ k: 'node', i: k, x: s.x1 | 0, y: s.y1 | 0 }); } } S.events.push({ k: 'land', kind: s.kind, x: s.x1, y: s.y1 }); } else if (t && t.hp > 0) { const dx = t.x - s.x1, dy = t.y - s.y1, far = 0.2 + (t.r || 0); if (t.unit && dx * dx + dy * dy > far * far && s.kind !== 'torpedo' && !stat(S, s.p, 'eco').lead) S.events.push({ k: 'miss', x: s.x1, y: s.y1 }); else hurt(S, by, s.byType, t, s.f); if (s.kind === 'bolt') through(S, by, s, t); }
   } S.shots.length = n;
   if (S.ents.some((e) => e.hp <= 0)) { for (const e of S.ents) if (e.hp <= 0) farewell(S, e); const live = []; for (const e of S.ents) if (e.hp > 0) live.push(e); else remove(S, e); S.ents = live; }
-  trains(S, (p) => stat(S, p, 'eco').haul); if (S.tick % 5 === 0) count(S); if (S.tick % 20 === 0 && S.tick) judge(S); record(S, score); S.tick++; return S;
+  trains(S, (p) => stat(S, p, 'eco').haul); if (S.tick % 5 === 0) count(S); if (S.tick % 20 === 0 && S.tick) judge(S); if (S.own && !S.tale && !S.over) ownRules(S, HANDS); record(S, score); S.tick++; return S;
 }
 /** A thrown stone does not ask whose people stand there: your own feel half of it, but nobody is slain by friends. */
 function bruise(S, by, type, o) { o.hp = Math.max(1, o.hp - stat(S, by.p, type).atk * 0.4 * (safe(o) ? DOORS.hit : 1)); o.hitAt = S.tick; }
@@ -598,14 +615,14 @@ function farewell(S, e) {
 /** One number for how a realm is doing. */
 export function score(S, p) { const P = S.players[p]; let v = P.tally.gathered / 10 + P.tally.killed * 12 + P.tally.razed * 25 + P.charter * 100; for (const e of S.ents) if (e.p === p) { const c = (e.unit ? UNITS : BUILDINGS)[e.type].cost; v += (c[0] + c[1] + c[2] + c[3]) / 5 * (e.unit || e.done ? 1 : 0); } for (const t of Object.keys(P.techs)) if (TECHS[t]?.cost) v += 20; return Math.round(v); }
 function judge(S) { if (S.tale) return; /* the story decides (tale.js) */ falls(S);
-  const teams = [...new Set(S.players.filter((p) => p.alive).map((p) => p.team))]; if (S.players.length > 1 && teams.length <= 1) { S.over = { team: teams[0] ?? -1, how: 'conquest' }; S.events.push({ k: 'over', ...S.over }); return; }
+  const teams = [...new Set(S.players.filter((p) => p.alive).map((p) => p.team))]; if (S.own) { const all = new Set(S.players.map((p) => p.team)).size; if (all > 1 ? teams.length <= 1 : !teams.length) { S.over = { team: teams[0] ?? -1, how: 'last' }; S.events.push({ k: 'over', ...S.over }); return; } } else if (S.players.length > 1 && teams.length <= 1) { S.over = { team: teams[0] ?? -1, how: 'conquest' }; S.events.push({ k: 'over', ...S.over }); return; }
   if (S.rule.hold) { const m = S.N / 2, here = new Set(); for (const e of S.ents) if (soldier(e) && e.hp > 0 && (e.x - m) * (e.x - m) + (e.y - m) * (e.y - m) < 30) here.add(S.players[e.p].team); if (here.size === 1) { const t = [...here][0]; S.hold[t] = (S.hold[t] || 0) + 1; S.holder = t; if (S.hold[t] >= S.rule.hold) { S.over = { team: t, how: 'fire' }; S.events.push({ k: 'over', ...S.over }); return; } } else S.holder = here.size ? -2 : -1; }
-  if (S.relics.length) { let team = -9; for (const r of S.relics) { const b = r.in ? S.byId.get(r.in) : null, t = b ? S.players[b.p].team : -1; if (team === -9) team = t; else if (team !== t) team = -1; } if (team < 0) { if (S.blessed) S.blessed = null; } else if (S.blessed?.team !== team) { S.blessed = { team, at: S.tick }; S.events.push({ k: 'blessed', team }); } else if (S.tick - S.blessed.at >= S.cal.year * BLESSED) { S.over = { team, how: 'relics' }; S.events.push({ k: 'over', ...S.over }); return; } }
-  let w = null; for (const e of S.ents) if (e.type === 'beacon' && e.done && e.hp > 0 && S.players[e.p].alive && S.tick - e.lit >= S.cal.year && (!w || e.lit < w.lit)) w = e; /* only one that still stands, and of a realm that still stands */ if (w) { const e = w; S.over = { team: S.players[e.p].team, how: 'beacon' }; S.events.push({ k: 'over', ...S.over }); return; }
+  const usual = S.rule.usual; if (S.relics.length && (!usual || usual.relics)) { let team = -9; for (const r of S.relics) { const b = r.in ? S.byId.get(r.in) : null, t = b ? S.players[b.p].team : -1; if (team === -9) team = t; else if (team !== t) team = -1; } if (team < 0) { if (S.blessed) S.blessed = null; } else if (S.blessed?.team !== team) { S.blessed = { team, at: S.tick }; S.events.push({ k: 'blessed', team }); } else if (S.tick - S.blessed.at >= S.cal.year * BLESSED) { S.over = { team, how: 'relics' }; S.events.push({ k: 'over', ...S.over }); return; } }
+  if (usual && !usual.wonder) return; let w = null; for (const e of S.ents) if (e.type === 'beacon' && e.done && e.hp > 0 && S.players[e.p].alive && S.tick - e.lit >= S.cal.year && (!w || e.lit < w.lit)) w = e; /* only one that still stands, and of a realm that still stands */ if (w) { const e = w; S.over = { team: S.players[e.p].team, how: 'beacon' }; S.events.push({ k: 'over', ...S.over }); return; }
 }
 /** A number that two devices can compare to be sure they are in the same match. */
 export function fingerprint(S) {
   let h = 2166136261; const mix = (v) => { h = Math.imul(h ^ (v | 0), 16777619); }; mix(S.tick); mix(S.rng.state); for (const P of S.players) { for (const r of P.res) mix(r * 256); mix(P.pop); mix(P.charter); mix(P.line.charCodeAt(0)); mix(P.revolt); mix(P.nukes); }
-  mix(S.defcon); for (const m of S.nukes) { mix(m.id); mix(m.hx * 256); mix(m.hy * 256); } mix(S.poison.length); for (const l of S.loans || []) { mix(l.id); mix(l.owed); mix(l.left); mix(l.next); } for (const o of S.offers || []) mix(o.id); for (const l of S.lines) { mix(l.id); mix(l.s * 4096); mix(l.wait + (l.cut ? 7000 : 0)); }
+  if (S.own) mark(S, mix); mix(S.defcon); for (const m of S.nukes) { mix(m.id); mix(m.hx * 256); mix(m.hy * 256); } mix(S.poison.length); for (const l of S.loans || []) { mix(l.id); mix(l.owed); mix(l.left); mix(l.next); } for (const o of S.offers || []) mix(o.id); for (const l of S.lines) { mix(l.id); mix(l.s * 4096); mix(l.wait + (l.cut ? 7000 : 0)); }
   for (const e of S.ents) { mix(e.id); mix(e.x * 4096); mix(e.y * 4096); mix(e.hp * 256); if (!e.unit) mix(e.sky * 8 + e.hid); if (e.armed) mix(e.armed.charCodeAt(0)); if (e.aim) mix(e.aim.end); if (e.taking) mix(e.taking.left); if (e.spent) mix(e.spent); } return h >>> 0;
 }

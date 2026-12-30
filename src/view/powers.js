@@ -31,13 +31,13 @@ export function createPowers(view, C, ui = () => {}) {
     const kind = power(q), names = PARTS[kind], E = names.map((n) => order(part(q, n))), root = new THREE.Group(), body = new THREE.Group(), main = hurt ? blocks.ruined(E[0], order({ ...part(q, names[0]), broken: true, seed }), part(q, names[0]), hurt, since) : blocks.stand(E[0], part(q, names[0])), g = {}, back = [...main.userData.back]; names.slice(1).forEach((n, i) => { g[n] = blocks.stand(E[i + 1], part(q, n)); back.push(...g[n].userData.back); });
     body.add(main); root.add(body); const rig = { kind, body, main, ...g };
     if (kind === 'fly') { for (const n of ['legs', 'ramp']) { g[n].traverse((m) => { if (m.isMesh) Object.assign(m.userData, { lo: E[0].lo, size: E[0].size, air: E[0].air }); }); body.add(g[n]); } rig.fire = burners(E[0].jets || []); body.add(rig.fire); root.add(g.pad); rig.gear = E[0].gear; }
-    else { const w = t.w / 2 - INSET, d = t.d / 2 - INSET; root.add(g.rim, g.pit); g.pit.visible = false; for (const [n, s] of [['leafa', -1], ['leafb', 1]]) { const m = g[n]; m.rotation.y = s > 0 ? PI : 0; m.visible = false; m.traverse((o) => { if (o.isMesh) o.userData.clip = rig.clip ||= new THREE.Vector4(t.x, t.y, w, d); }); root.add(m); } rig.deep = E[0].tall + 0.4; }
+    else { const w = t.w / 2 - INSET, d = t.d / 2 - INSET; root.add(g.rim, g.pit); g.pit.visible = false; for (const [n, s] of [['leafa', -1], ['leafb', 1]]) { const m = g[n]; m.rotation.y = s > 0 ? PI : 0; m.visible = false; m.traverse((o) => { if (o.isMesh) { o.userData.clip = rig.clip ||= new THREE.Vector4(t.x, t.y, w, d); if (blocks.flat && !o.material.transparent) o.material = blocks.coat('door'); } }); root.add(m); } rig.deep = E[0].tall + 0.4; }
     root.userData = { ...main.userData, back, rig }; return root;
   }
   /** The ground under it, once the whole stands in its place. */
   function yard(t, root, paved) {
     const { rig, q } = root.userData, y = root.position.y, x0 = root.position.x, z0 = root.position.z; for (const o of rig.yards || []) { root.remove(o); o.geometry.dispose(); } rig.yards = [];
-    const add = (e, on) => { const m = blocks.yardOf(e, q, x0, z0, y, land.heightAt, on); root.add(m); rig.yards.push(m); return m; }; if (rig.kind === 'fly') { add(rig.pad.userData.e, paved); rig.shadow = add(root.userData.e, 0); } else { const m = add(root.userData.e, paved); m.userData.hole = new THREE.Vector2(t.w / 2 - INSET, t.d / 2 - INSET); land.pit(x0, z0, t.w / 2 - INSET, t.d / 2 - INSET); }
+    const add = (e, on) => { const m = blocks.yardOf(e, q, x0, z0, y, land.heightAt, on); root.add(m); land.stale(x0 - t.w, z0 - t.d, t.w * 2); rig.yards.push(m); return m; }; if (rig.kind === 'fly') { add(rig.pad.userData.e, paved); rig.shadow = add(root.userData.e, 0); } else { const m = add(root.userData.e, paved); m.userData.hole = new THREE.Vector2(t.w / 2 - INSET, t.d / 2 - INSET); land.pit(x0, z0, t.w / 2 - INSET, t.d / 2 - INSET); }
   }
   /** Before it goes: closes the ground again. */
   const gone = (t) => { if (t.mesh?.userData.rig?.kind === 'hide') land.pit(t.mesh.position.x, t.mesh.position.z, t.w / 2 - INSET, t.d / 2 - INSET, false); };

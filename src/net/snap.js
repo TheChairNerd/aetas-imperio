@@ -55,7 +55,7 @@ export function graft(S, U) {
     for (const k of Object.keys(v)) { const x = v[k]; walk(x); if (stays.has(x)) v[k] = own(x); }
   };
   const all = Object.keys(U).filter((k) => !SAME.has(k)), next = {}; for (const k of all) { walk(U[k]); next[k] = own(U[k]); } for (const [e, o] of stays) fill(o, e);
-  for (const k of Object.keys(S)) if (!SAME.has(k) && !(k in next)) delete S[k]; for (const k of all) { const o = S[k], v = next[k]; if (ArrayBuffer.isView(v) && o?.constructor === v.constructor && o.length === v.length) o.set(v); else if (k === 'players') { S.players.length = v.length; v.forEach((p, i) => { S.players[i] = p; }); } else S[k] = v; }
+  for (const k of Object.keys(S)) if (!SAME.has(k) && !(k in next)) delete S[k]; for (const k of all) { const o = S[k], v = next[k]; if (ArrayBuffer.isView(v) && o?.constructor === v.constructor && o.length === v.length) o.set(v); else if (k === 'players') { S.players.length = v.length; v.forEach((p, i) => { S.players[i] = p; }); for (const i of [-1, -2]) if (v[i]) S.players[i] = v[i]; } else S[k] = v; }
   S.rng.state = U.rng.state; S.paths.forget(); return news;
 }
 

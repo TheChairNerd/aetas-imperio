@@ -110,3 +110,14 @@ settler settler trooper grenadier marksman friar rover tank carrier fieldgun tra
 {} small nukes are on their way. Get out of the red circles.
 It reaches {} tiles. First {} seconds of countdown, which everybody hears: until then you can cancel it, and whoever tears down the base has stopped it. Then {} seconds of siren.{}
 final
+Lugar
+Puntos
+Botón
+Colina
+Ana
+Castor
+EN
+ES
+{}?own={}
+Answer with the JSON document only.
+(ask me what I want to play)

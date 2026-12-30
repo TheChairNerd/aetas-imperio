@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "id": "gold-rush",
+  "name": { "en": "Gold Rush", "es": "La fiebre del oro" },
+  "note": { "en": "Peace for eight minutes, then not any more. Whoever has 5000 gold in store at the same time wins.", "es": "Ocho minutos de paz, y después ya no. Gana quien tenga 5000 de oro en sus almacenes a la vez." },
+  "icon": "gold",
+  "colour": "#e0b23a",
+  "start": { "goods": { "food": 300, "wood": 400, "stone": 100, "gold": 0 }, "folk": 6, "truce": 480 },
+  "economy": { "gold": 1.8 },
+  "rules": [
+    { "on": "raze", "of": "market", "do": [{ "do": "goods", "gold": 250 }, { "do": "goods", "gold": -250, "who": "rival" }], "note": "Whoever burns a market takes its till" },
+    { "on": "true", "if": [{ "what": "goods", "of": "gold", "n": 4000 }], "wait": 60, "do": [{ "do": "say", "text": { "en": "Somebody has four thousand gold!", "es": "¡Alguien tiene cuatro mil de oro!" }, "who": "all", "mood": "bad" }] }
+  ],
+  "usual": ["halls"],
+  "win": [{ "if": [{ "what": "goods", "of": "gold", "n": 5000 }], "how": { "en": "The richest of all", "es": "Lo más rico que hay" } }],
+  "screen": { "goal": { "en": "Bring 5000 gold together. Burning a market takes 250 gold from its owner.", "es": "Reúnan 5000 de oro. Quien queme un mercado le quita 250 de oro a su dueño." } },
+  "ai": { "goals": [{ "do": "stock", "of": "gold", "n": 5000, "weight": 4 }, { "do": "storm", "of": "market", "weight": 1 }] }
+}

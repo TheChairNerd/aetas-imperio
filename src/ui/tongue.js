@@ -3,7 +3,8 @@
 import { me, save } from '../store.js';
 
 export const TONGUES = { en: 'English', es: 'Español' };
-const WORDS = { es: async () => { return import('../words/es.js'); } }, ATTRS = ['title', 'aria-label', 'placeholder', 'alt'], LETTERS = /\p{L}{2}/u;
+const WORDS = { es: async () => { const m = await import('../words/es.js'); for (const f of further.es || []) m.more((await f()).default); return m; } }, ATTRS = ['title', 'aria-label', 'placeholder', 'alt'], LETTERS = /\p{L}{2}/u;
+/** Words that only one page of the game needs: further.es.push(() => import(…)), before the language is chosen. */ export const further = { es: [] };
 let words = null, now = 'en', cache = new Map(), eyes = null; const told = new Set(); export const missing = new Set();
 export const tongue = () => now;
 /** What the address asks for (?lang=es), what the player chose, or else what their device speaks. */

@@ -96,6 +96,7 @@ export function createLitter(scene, C, land, Q) {
 
 /** Tufts of grass and flowers in a square that travels with the eye; the card stands them on the ground and leaves out water, rock and trodden earth. */
 export function createGrass(scene, C, land, Q) {
+  if (Q.flat) return { update() {} };
   const { U, n, shade, snowed, N } = C, COUNT = Q.least ? 700 : { low: 1800, mid: 7000, high: 15000 }[Q.level] || 7000, L = Q.least ? 20 : { low: 24, mid: 32, high: 38 }[Q.level] || 32, s = sheaf(); s.tuft(0, 0, 0, 0, 0.42, 0.36, '#ffffff'); const g0 = s.done(), g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'uv', 'color']) g.setAttribute(k, g0.attributes[k]); g.instanceCount = COUNT;
   const a = new Float32Array(COUNT * 4); let h = 7; const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822519) + 0x9e3779b9 | 0; h ^= h >>> 13; return (h >>> 0) / 4294967296; }; for (let i = 0; i < a.length; i++) a[i] = rnd(); g.setAttribute('iAt', new THREE.InstancedBufferAttribute(a, 4));
   const eye = uniform(new THREE.Vector2()), reach = uniform(L), at = attribute('iAt', 'vec4'), place = mod(at.xy.mul(L).sub(eye).add(L / 2), L).sub(L / 2).add(eye), P = place.div(N), mark = texture(land.ground, P).level(0), worn = texture(land.paint.tex, P).level(0), more = texture(land.wild, P).level(0), high = texture(land.high, place.add(0.5).div(N + 1)).level(0).r, inside = step(0.1, min(place.x, place.y)).mul(step(max(place.x, place.y), N - 0.1)), off = abs(place.sub(eye)), edge = smoothstep(L * 0.5, L * 0.38, max(off.x, off.y));
