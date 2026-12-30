@@ -1,7 +1,7 @@
 """Explosions that really happen: hot gas, soot and dust in a box of air on the graphics card (the gas pushes, burns, rises, cools and rolls), photographed frame by
 frame from the height of the game's camera. Nothing is painted. For every frame it keeps how the smoke is lit from five sides, how thick it is and how hot,
 so the game can light it with its own sun from any side and make the fire shine.
-  python tools/art/boom.py <raw folder> shell nuke crash blaze musket     then     python tools/art/boom.py pack <raw folder> public/tex     (the numbers it prints stand in src/view/blast.js)
+  python tools/art/boom.py <raw folder> shell vapour nuke crash blaze musket     then     python tools/art/boom.py pack <raw folder> public/tex     (the numbers it prints stand in src/view/blast.js)
 Units: one tile of the game = `vox` cells; seconds."""
 import sys, os, math, time, json, numpy as np, torch, torch.nn.functional as F
 torch.set_grad_enabled(False); dev = 'cuda'; PITCH = math.radians(42)
@@ -38,7 +38,7 @@ class Air:
 class Lens:
     """Looks along +z' from the height of the game's camera. The picture is `wide` tiles across, its middle lies `high` tiles above the ground."""
     def __init__(s, air, vox, wide, high, px, tall=1.0, deep=None):
-        s.px, s.wide = px, wide; w = torch.linspace(-.5, .5, px, device=dev) * wide; deep = deep or wide * 1.25; nd = int(px * deep / wide); d = torch.linspace(-.5, .5, nd, device=dev) * deep; D, U, R = torch.meshgrid(d, w, w, indexing='ij'); c, k = math.cos(PITCH), math.sin(PITCH); y = high + U * c - D * k; z = -(U * k + D * c); nz, ny, nx = air.n; s.step = deep / nd; p = torch.stack([R * vox + (nx - 1) / 2, y * vox, z * vox + (nz - 1) / 2]); s.ground = y < 0; s.G = (p / air.half - 1).permute(1, 2, 3, 0)[None]
+        s.px, s.wide, s.deep = px, wide, (deep or wide * 1.25) / wide; w = torch.linspace(-.5, .5, px, device=dev) * wide; deep = deep or wide * 1.25; nd = int(px * deep / wide); d = torch.linspace(-.5, .5, nd, device=dev) * deep; D, U, R = torch.meshgrid(d, w, w, indexing='ij'); c, k = math.cos(PITCH), math.sin(PITCH); y = high + U * c - D * k; z = -(U * k + D * c); nz, ny, nx = air.n; s.step = deep / nd; p = torch.stack([R * vox + (nx - 1) / 2, y * vox, z * vox + (nz - 1) / 2]); s.ground = y < 0; s.G = (p / air.half - 1).permute(1, 2, 3, 0)[None]
     def see(s, a): return F.grid_sample(a[None, None], s.G, mode='bilinear', padding_mode='zeros', align_corners=True)[0, 0].masked_fill(s.ground, 0)
     def photo(s, thick, albedo, heat, v, vox):
         """thick: how much light a tile of it stops; heat: how brightly it shines. Gives light from the right, the left, above, the front, behind; opacity; fire; and where things move on the picture, in pictures per second."""
@@ -47,6 +47,10 @@ class Lens:
             return 0.60 * torch.exp(-t) + 0.28 * torch.exp(-0.30 * t) + 0.12 * torch.exp(-0.08 * t)
         sums = dict(right=T.flip(2).cumsum(2).flip(2), left=T.cumsum(2), top=T.flip(1).cumsum(1).flip(1), front=T.cumsum(0), back=T.flip(0).cumsum(0).flip(0)); see_ = torch.exp(-(sums['front'] - T)); part = see_ * (1 - torch.exp(-T)); alpha = part.sum(0)
         for k, t in sums.items(): out[k] = (part * A * reach(t - 0.5 * T)).sum(0)
+        # how near to the eye the smoke begins and how far back it goes: where a fifth and where four fifths of it lie behind one. 1 = the nearest side of the box, 0 = the farthest
+        so_far = part.cumsum(0) / (alpha + 1e-5); soft = lambda q, w: (F.avg_pool2d((q * w)[None], 9, 1, 4, count_include_pad=False)[0] + 1e-5) / (F.avg_pool2d(w[None], 9, 1, 4, count_include_pad=False)[0] + 2e-5); near, far = (1 - (so_far < v).sum(0).clamp(max=len(part) - 1) / (len(part) - 1) for v in (0.2, 0.8)); w0 = (alpha > 0.02) * alpha
+        for _ in range(4): near, far, w0 = soft(near, w0), soft(far, w0), F.avg_pool2d(w0[None], 9, 1, 4, count_include_pad=False)[0]
+        out['near'], out['far'] = (F.avg_pool2d(q[None, None], 4)[0, 0] for q in (near, far))
         out['alpha'] = alpha; out['fire'] = (H * see_ * s.step).sum(0); c, k = math.cos(PITCH), math.sin(PITCH); w = part + 1e-6; move = torch.stack([(w * s.see(m)).sum(0) for m in (v[0], v[1] * c - v[2] * k)]) / w.sum(0) / vox / s.wide; m, g = move * alpha, alpha[None]
         for _ in range(3): m, g = (F.avg_pool2d(q[None], 9, 1, 4, count_include_pad=False)[0] for q in (m, g))
         m = m / (g + 1e-3); out['mx'], out['my'] = F.avg_pool2d(m[None], 4)[0]; return out
@@ -76,6 +80,22 @@ def nuke(seed=5, vox=126, frames=32, last=9.5, n=(352, 336, 352)):
         if t >= when[i] - 1e-5:
             T, S, D = (a.f[k].clamp(min=0) for k in 'TSD'); fade = 1 - 0.93 * float(np.clip((t - 0.62 * last) / (0.38 * last), 0, 1)); cool = (1 - T / 0.75).clamp(0, 1); q = S * 34 * fade; e = D * 20 * fade; H = 70 * (T - 0.27).clamp(min=0) ** 2.0 * S.clamp(max=1); out.append(lens.photo(q + e, (q * (0.16 + 0.44 * cool) + e * 0.42) / (q + e + 1e-3), H, a.v, vox)); i += 1
     return out, dict(wide=2.8, high=0.86, last=last, bend=1.5, first=0.03)
+def vapour(seed=7, vox=70, frames=32, last=4.6, n=(320, 248, 320)):
+    """A thermobaric bomb: a flat cloud of fuel over the ground takes fire from the middle outwards, all of it burns at once, low and wide; then the heat pulls it up, the air rushes in below, and dark smoke rolls over the top.
+    One tile is about how far the fire reaches."""
+    a = Air(*n, ['T', 'S', 'D']); x, y, z = a.P[0] - (n[2] - 1) / 2, a.P[1], a.P[2] - (n[0] - 1) / 2; flat = torch.sqrt(x * x + z * z); lump = noise(n, seed, (7, 0.35), (15, 0.5), (34, 0.45), (80, 0.3)); fine = noise(n, seed + 3, (30, 0.8), (84, 0.9)); out_ = flat / vox
+    pan = torch.sigmoid((1.02 * vox * (1 + 0.20 * lump) - flat) / 2) * torch.sigmoid((0.34 * vox * (1 + 0.55 * lump) * (1.05 - 0.45 * out_ * out_).clamp(min=0.12) - y) / 1.4); mist = pan * (0.42 + 0.25 * fine).clamp(min=0.05)
+    a.f['D'] = mist * 0.9 + torch.sigmoid((0.045 * vox * (1 + lump) - y) / 1.2) * torch.sigmoid((1.25 * vox * (1 + 0.15 * lump) - flat) / 2) * 0.8; a.v[0] += pan * x * 1.6; a.v[2] += pan * z * 1.6; push_ = torch.stack([noise(n, seed + 80 + k, (22, 1.0), (60, 1.0)) for k in range(3)])
+    lens = Lens(a, vox, 4.8, 1.04, 320, deep=5.6); when = last * (np.arange(frames) / (frames - 1)) ** 1.75 + 0.012; t, out, i = 0.0, [], 0; rough = 1 + 0.9 * noise(n, seed + 9, (18, 0.7), (48, 0.9)); hard = 1 + 0.5 * noise(n, seed + 19, (22, 0.8), (60, 0.8)); lit = torch.zeros(n, device=dev)
+    while i < frames:
+        fast = float(a.v.abs().max()); dt = min(0.012, 3.0 / max(fast, 1), max(when[i] - t, 1e-4)); T = a.f['T']; burn = math.exp(-max(0, t - 0.05) / 0.075)
+        a.push(T * 7.5 * burn * rough.clamp(min=0) if t < 0.5 else None); a.carry(dt); t += dt
+        if t < 0.13: front = torch.sigmoid(((0.10 + 13 * t) * vox * (1 + 0.35 * lump) - flat) / 3); new = pan * front * (1 - lit).clamp(min=0); a.f['T'] = torch.maximum(a.f['T'], new * (2.5 + 0.9 * lump).clamp(min=0.8)); a.f['S'] = torch.maximum(a.f['S'], new * (0.75 + 0.5 * lump).clamp(min=0.2)); a.f['D'] *= 1 - 0.6 * new; lit = torch.maximum(lit, front * pan); a.v += torch.stack([x, x * 0 + 0.45 * vox, z]) / vox * new * vox * 3.2 + push_ * new * vox * 1.6
+        T, S, D = a.f['T'], a.f['S'], a.f['D']; a.v[1] += dt * vox * (5.0 * T.clamp(max=1.0) + 0.34 * S - 1.1 * D * (1 - T.clamp(max=1))); a.v += dt * vox * 2.4 * math.exp(-t / 0.8) * push_ * (S * T).clamp(max=1); a.swirl(13.0 * math.exp(-t * 1.6) + 1.6, dt, (S + D + T).clamp(max=1)); a.v *= 1 - dt * (3.2 * math.exp(-t * 4) + 0.5)
+        a.f['T'] = (T - dt * hard.clamp(0.3, 2) * (0.62 * T + 0.80 * T ** 3)).clamp(min=0); a.f['S'] = S * (1 - dt * 0.10); a.f['D'] = D * (1 - dt * 0.55)
+        if t >= when[i] - 1e-5:
+            T, S, D = (a.f[k].clamp(min=0) for k in 'TSD'); fade = 1 - 0.92 * float(np.clip((t - 0.48 * last) / (0.52 * last), 0, 1)); q = S * 17 * fade; e = D * 7 * fade; out.append(lens.photo(q + e, (q * 0.075 + e * 0.62) / (q + e + 1e-3), 82 * (T - 0.18).clamp(min=0) ** 1.9, a.v, vox)); i += 1
+    return out, dict(wide=4.8, high=1.04, last=last, bend=1.75, first=0.012)
 def crash(seed=3, vox=74, frames=32, last=6.0, n=(304, 176, 304), T_=0.95):
     """A building comes down. One tile here is as wide as the building: its floors fall, press the air out at the foot and drive the dust along the ground; some of it is sucked up again behind them."""
     a = Air(*n, ['D', 'W']); x, y, z = a.P[0] - (n[2] - 1) / 2, a.P[1], a.P[2] - (n[0] - 1) / 2; lump = noise(n, seed, (9, 0.5), (22, 0.5), (54, 0.4), (100, 0.25)); fine = noise(n, seed + 4, (30, 0.8), (84, 0.8)); ang = torch.atan2(z, x); g = np.random.default_rng(seed); gust = 1 + sum(k * torch.cos(m * ang + b) for m, b, k in zip((2, 3, 5, 7, 11), g.uniform(0, 6.3, 5), (0.22, 0.26, 0.24, 0.20, 0.16)))
@@ -108,7 +128,7 @@ def musket(seed=2, vox=104, frames=32, last=2.4, n=(160, 160, 256)):
         T, S_ = a.f['T'], a.f['S']; a.v[1] += dt * vox * (1.8 * T.clamp(max=1) + 0.30 * S_.clamp(max=1)); a.v += dt * vox * (38 * math.exp(-t / 0.12) + 0.5) * push_ * S_.clamp(max=1); a.swirl(12.0 * math.exp(-t * 4) + 1.4, dt, (S_ + T).clamp(max=1)); a.v *= 1 - dt * (6 * math.exp(-t * 7) + 0.9); a.f['T'] = (T - dt * hard.clamp(0.3, 2) * (9 * T + 6 * T ** 3)).clamp(min=0); a.f['S'] = S_ * (1 - dt * 0.35)
         if t >= when[i] - 1e-5: T, S_ = (a.f[q].clamp(min=0) for q in 'TS'); fade = 1 - 0.97 * float(np.clip((t - 0.30 * last) / (0.70 * last), 0, 1)) ** 0.8; q = S_ * 24 * fade; out.append(lens.photo(q, torch.full_like(q, 0.86), 170 * (T - 0.22).clamp(min=0) ** 1.8, a.v, vox)); i += 1
     return out, dict(wide=2.44, high=0.50, last=last, bend=2.0, first=0.012)
-MADE = dict(shell=lambda: shell(1), shell2=lambda: shell(23), nuke=nuke, crash=crash, blaze=blaze, musket=musket)
+MADE = dict(vapour=vapour, shell=lambda: shell(1), shell2=lambda: shell(23), nuke=nuke, crash=crash, blaze=blaze, musket=musket)
 def look(out, file, sun=(0.35, 0.0, 0.62, 0.45, 0.0), tint=(1.0, 0.86, 0.72), every=1, cols=8):
     """A contact sheet, lit about as in the game."""
     from PIL import Image
@@ -119,15 +139,17 @@ def look(out, file, sun=(0.35, 0.0, 0.62, 0.45, 0.0), tint=(1.0, 0.86, 0.72), ev
     Image.fromarray(np.concatenate([np.concatenate(im[i:i + cols], 1) for i in range(0, len(im), cols)])).save(file, quality=90)
 LIGHT, HOT = 0.55, 20.0      # the brightest that fits in a picture
 def pack(raw, to):
-    """Eight pictures across. name.webp: light from the right, the left, above. -a: thickness, light from the front and from behind. -f: fire (square root). -m: where things move until the next picture."""
+    """Eight pictures across. name.webp: light from the right, the left, above. -a: thickness, light from the front and from behind. -f: fire (square root). -m: where things move until the next picture. -d: how near the smoke begins, how far back it goes."""
     from PIL import Image
     info = {}
     for f in sorted(os.listdir(raw)):
         if not f.endswith('.npz'): continue
         d, name = np.load(f'{raw}/{f}'), f[:-4]; i = json.loads(str(d['info'])); n, px = d['alpha'].shape[:2]; q = (np.arange(px) + .5) / px; q = np.clip(np.minimum(q, 1 - q) / 0.045, 0, 1); q = q * q * (3 - 2 * q); rim = (q[None] * q[:, None])[None]; g = lambda k: d[k].astype(np.float32); sheet = lambda a: np.concatenate([np.concatenate(list(a[j:j + 8, ::-1]), 1) for j in range(0, n, 8)]); eight = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8); size = []
-        def save(end, *parts, **how): a = np.stack([eight(sheet(p)) for p in parts], -1); a = a[..., 0] if len(parts) == 1 else a; path = f'{to}/{name}{end}.webp'; Image.fromarray(a).convert('RGB').save(path, method=6, **how); b = np.asarray(Image.open(path).convert('RGB')).astype(float); size.append((end, os.path.getsize(path) // 1024, round(float(np.abs(b.reshape(*b.shape[:2], 3) - np.asarray(Image.fromarray(a).convert('RGB'))).mean()), 2)))
+        def save(end, *parts, **how): a = np.stack([eight(sheet(p)) for p in parts], -1); a = a[..., 0] if len(parts) == 1 else a; path = f'{to}/boom-{name}{end}.webp'; Image.fromarray(a).convert('RGB').save(path, method=6, **how); b = np.asarray(Image.open(path).convert('RGB')).astype(float); size.append((end, os.path.getsize(path) // 1024, round(float(np.abs(b.reshape(*b.shape[:2], 3) - np.asarray(Image.fromarray(a).convert('RGB'))).mean()), 2)))
         save('', *[g(k) * rim / LIGHT for k in ('right', 'left', 'top')], quality=90); save('-a', g('alpha') * rim, g('front') * rim / LIGHT, g('back') * rim / LIGHT, quality=90); save('-f', np.sqrt(g('fire') * rim / HOT), quality=90)
-        when = i['first'] + i['last'] * (np.arange(n + 1) / (n if i.get('loop') else n - 1)) ** i['bend']; dt = np.diff(when)[:, None, None]; mx, my = g('mx') * dt, g('my') * dt; far = float(np.quantile(np.abs(np.stack([mx, my])), 0.9995)); save('-m', .5 + mx / far / 2, .5 - my / far / 2, np.zeros_like(mx), lossless=True); info[name] = dict(i, n=n, rows=-(-n // 8), light=LIGHT, hot=HOT, far=round(far, 5)); print('PACKED', name, n, 'x', px, size, info[name], flush=True)
+        when = i['first'] + i['last'] * (np.arange(n + 1) / (n if i.get('loop') else n - 1)) ** i['bend']; dt = np.diff(when)[:, None, None]; mx, my = g('mx') * dt, g('my') * dt; far = float(np.quantile(np.abs(np.stack([mx, my])), 0.9995)); save('-m', .5 + mx / far / 2, .5 - my / far / 2, np.zeros_like(mx), lossless=True)
+        if 'near' in d.files: save('-d', g('near'), g('far'), .5 * (g('near') + g('far')), quality=94)
+        info[name] = dict(i, n=n, rows=-(-n // 8), light=LIGHT, hot=HOT, far=round(far, 5)); print('PACKED', name, n, 'x', px, size, info[name], flush=True)
     return info
 if __name__ == '__main__':
     if sys.argv[1] == 'pack': pack(sys.argv[2], sys.argv[3]); sys.exit()

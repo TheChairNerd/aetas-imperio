@@ -15,7 +15,7 @@ function round4(k, a, w, d, y = 0, gate = Math.min(1.1, w * 0.3)) {
 }
 /** Puts the wire where this building needs it. */
 export function barbed(k, key, a, w, d) {
-  if (key === 'rail') return; const c = STRAND[a - 6];
+  if (key.startsWith('rail')) return; const c = STRAND[a - 6];
   if (key === 'wall') { const y = [1.19, 1.26, 1.24][a - 6]; if (a < 8) for (let i = 0; i < 6; i++) k.beam(a === 6 ? '#5d4830' : '#a8a398', [(i / 5 - 0.5) * 2.7, y - 0.2, 0], [(i / 5 - 0.5) * 2.7, y + 0.05, 0], 0.018, 0.014, 4); coil(k, -1.45, 0, 1.45, 0, y, a === 8 ? 0.13 : 0.11, c, 0.16); if (a === 6) k.beam(c, [-1.45, y + 0.05, 0], [1.45, y + 0.05, 0], 0.008, 0.008, 3); return; }
   if (key === 'gate') { coil(k, -0.44, 0, 0.44, 0, 1.4, 0.11, c, 0.15); for (const s of [-1, 1]) coil(k, s * 1.02, 0, s * 1.45, 0, 1.02, 0.1, c, 0.15); return; }
   if (w === 1 && key !== 'fishtrap') { const r = 0.46; for (const [p, q, s, t] of [[-r, r, r, r], [r, r, r, -r], [r, -r, -r, -r], [-r, -r, -r, r]]) coil(k, p, q, s, t, 0.09, 0.085, c, 0.15); return; }

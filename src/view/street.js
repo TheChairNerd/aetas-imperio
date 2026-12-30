@@ -10,6 +10,7 @@ import { noisePicture } from './shared.js';
 import { createTroops, POSE } from './troops.js';
 import { UNITS } from '../sim/data.js';
 import { me, save } from '../store.js';
+import { tongue, onTongue } from '../ui/tongue.js';
 import { STREETS, createJourney, season } from './epochs.js';
 
 const FAR = 7000, SIZE = 1.92, C = (s) => new THREE.Color(s), rnd = Math.random, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
@@ -30,8 +31,10 @@ const PENNANTS = ['#b02c24', '#ecdca8', '#2e5f80', '#d0a440', '#5c7440'].map(C),
 let sheets = null; const packs = new Map();
 const bitmap = (name, soft = true, size = null) => new Promise((ok, no) => { const l = new THREE.ImageBitmapLoader(); l.setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(size ? { resizeWidth: size[0], resizeHeight: size[1], resizeQuality: 'medium' } : {}) }); l.load(file(`street/${name}.webp`), (im) => { const t = new THREE.Texture(im); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = !soft; t.minFilter = soft ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.flipY = false; t.needsUpdate = true; ok(t); }, undefined, () => no(new Error('Missing picture ' + name))); });
 const LIGHTS = ['sun', 'sky', 'lamp', 'data'], some = async (name, kinds, soft, size) => Object.fromEntries(await Promise.all(kinds.map(async (n) => [n, await bitmap(`${name}-${n}`, soft, size?.(n))])));
+/** The boards have words on them: one sheet for every language, all cut alike. */
+const written = () => (tongue() === 'en' ? 'signs' : `signs-${tongue()}`);
 /** The plan of the streets and the signs. */
-export const loadStreet = () => (sheets ||= Promise.all([fetch(file('street/street.json')).then((r) => { if (!r.ok) throw new Error('Missing street'); return r.json(); }), some('signs', LIGHTS, false)]).then(([plan, signs]) => ({ plan, signs })));
+export const loadStreet = () => (sheets ||= Promise.all([fetch(file('street/street.json')).then((r) => { if (!r.ok) throw new Error('Missing street'); return r.json(); }), some(written(), LIGHTS, false)]).then(([plan, signs]) => ({ plan, signs })));
 /** One street in one view: wide for a lying screen, tall for a standing one. On small devices the pictures come at half their size. */
 function loadView(plan, name, view, small) {
   const key = `${name}-${view}`; if (packs.has(key)) return packs.get(key); const V = plan.epochs[name].views[view], one = (l) => { const p = V.layers[l]; return some(`${key}-${l}`, [...LIGHTS, 'snow'], true, small ? (n) => (n === 'snow' ? null : [p.W >> 1, p.H >> 1]) : null); };
@@ -188,7 +191,7 @@ export async function createStreet({ stage, sound }) {
     if (cloth) { const wave = sin(q.x.mul(9).sub(T.mul(1.7))).mul(0.6).add(sin(q.x.mul(17).sub(T.mul(2.9)).add(q.y.mul(3))).mul(0.4)).mul(low1.mul(0.85).add(0.15)).mul(gust.mul(0.5).add(0.8)), slope = cos(q.x.mul(9).sub(T.mul(1.7))).mul(0.6).add(cos(q.x.mul(17).sub(T.mul(2.9)).add(q.y.mul(3))).mul(0.7)).mul(low1.mul(0.85).add(0.15)); m.positionNode = positionLocal.add(vec3(wave.mul(0.006), wave.mul(0.022).add(sin(q.x.mul(3.1416)).mul(-0.05)), wave.mul(0.05))); shade = varying(slope).mul(0.16).add(1); }
     m.fragmentNode = Fn(() => { const a = texture(signs.data, at).r; If(a.lessThan(0.01), () => { Discard(); }); const c = dec(signs.sun, 'sun', at).mul(sunC).mul(0.62).add(dec(signs.sky, 'sky', at).mul(skyC)).add(dec(signs.lamp, 'lamp', at).mul(lampC.mul(0.75).add(o.hot.mul(0.9))).mul(flicker(vec3(o.seed, 0, 0)))).mul(shade).mul(o.hot.mul(0.16).add(1)); return vec4(c.mul(o.dim), a.mul(o.dim)); })(); o.mesh = new THREE.Mesh(g, m); o.mesh.renderOrder = 20 + boards.size; o.mesh.frustumCulled = false; o.mesh.visible = false; stand.add(o.mesh); boards.set(key, o); return o;
   }
-  for (const k of ['arm', 'lantern', 'cloth', 'solo', 'friends', 'editor', 'help', 'settings']) board(k, k === 'cloth');
+  for (const k of ['arm', 'lantern', 'cloth', 'tale', 'solo', 'friends', 'editor', 'help', 'settings']) board(k, k === 'cloth');
   const ropeG = new THREE.PlaneGeometry(1, 1), ropes = [0, 1].map(() => { const m = paint({ depthTest: false, depthWrite: false }); m.fragmentNode = Fn(() => { const q = uv(), r = abs(q.x.sub(0.5)).mul(2), a = smoothstep(1, 0.75, r); return vec4(vec3(0.46, 0.34, 0.20).mul(sin(q.y.mul(180).add(q.x.mul(5))).mul(0.25).add(0.8)).mul(sunC.mul(0.12).add(skyC.mul(0.45)).add(vec3(1, 0.6, 0.3).mul(lampC).mul(0.10))).mul(a), a); })(); const r = new THREE.Mesh(ropeG, m); r.renderOrder = 19; r.frustumCulled = false; r.visible = false; stand.add(r); return r; });
   const halo = paint({ depthWrite: false, blendDst: THREE.OneFactor }); halo.fragmentNode = Fn(() => { const a = max(uv().sub(0.5).length().mul(2).oneMinus(), 0), f = a.mul(a).mul(0.10).add(pow(a, 6).mul(0.42)); return vec4(vec3(1, 0.50, 0.17).mul(f).mul(max(lampC.sub(0.12), 0)).mul(0.8), 0); })(); const shine = new THREE.Mesh(ropeG, halo); shine.renderOrder = 40; shine.frustumCulled = false; shine.visible = false; shine.material.depthTest = false; stand.add(shine); let spots = null, fade = 0;
   /** The page tells where its buttons are; the boards are hung there. */
@@ -196,10 +199,10 @@ export async function createStreet({ stage, sound }) {
     if (!shown?.isConnected) { spots = null; return; } const r0 = stage.renderer.domElement.getBoundingClientRect(); spots = {}; for (const e of shown.querySelectorAll('[data-sign]')) { const r = e.getBoundingClientRect(); spots[e.dataset.sign] = { x: r.left + r.width / 2 - r0.left, y: r.top + r.height / 2 - r0.top, w: r.width, h: r.height, e }; }
   }
   function boardsNow(dt) {
-    fade += ((shown?.isConnected ? 1 : 0) - fade) * Math.min(1, dt * 7); const on = fade > 0.01 && spots; for (const o of boards.values()) o.mesh.visible = false; for (const r of ropes) r.visible = false; shine.visible = false; if (!on) return; const k = 2 * DEEP * Math.tan(camera.fov * Math.PI / 360) / H, X = (x) => (x - W / 2) * k, Y = (y) => (H / 2 - y) * k, one = (spots.solo?.w || 300);
+    fade += ((shown?.isConnected ? 1 : 0) - fade) * Math.min(1, dt * 7); const on = fade > 0.01 && spots; for (const o of boards.values()) o.mesh.visible = false; for (const r of ropes) r.visible = false; shine.visible = false; if (!on) return; const k = 2 * DEEP * Math.tan(camera.fov * Math.PI / 360) / H, X = (x) => (x - W / 2) * k, Y = (y) => (H / 2 - y) * k, one = (spots.tale?.w || 300);
     const place = (key, x, y, unit, more = {}) => { const o = boards.get(key), S = o.S, hot = spots[key]?.e?.matches(':hover, :focus-visible') ? 1 : 0; o.hot.value += (hot - o.hot.value) * Math.min(1, dt * 9); o.dim.value = fade; o.mesh.visible = true; o.mesh.position.set(X(x), Y(y), -DEEP); o.mesh.scale.set(S.w * unit * k, S.h * unit * k, S.w * unit * k * 0.4); const a = still ? 0 : 1; o.mesh.rotation.set(0, (more.turn || 0) * a + (hot ? clamp((pointer.x - (x / W * 2 - 1)) * 0.5, -0.16, 0.16) : 0), (more.lean || 0) * a); return o; };
-    let i = 0, drop = 0; const breeze = 0.5 + gust.value; for (const key of ['solo', 'friends', 'editor', 'help', 'settings']) { const s = spots[key]; if (!s) continue; i++; const p = t * 1.25 - i * 0.55, lean = Math.sin(p) * 0.0052 * i ** 0.5 * breeze; drop += Math.sin(p) * 0.0016 * one * breeze; place(key, s.x + drop, s.y, one, { lean, turn: Math.sin(t * 0.9 - i * 0.4) * 0.035 * breeze }); }
-    const f = spots.solo; if (f) { const y = f.y - f.h / 2 - one * 0.058; place('arm', f.x + one * 0.37, y, one); place('lantern', f.x - one * 0.535, y + one * 0.150, one * 0.92, { lean: Math.sin(t * 1.4) * 0.02 * breeze }); shine.visible = true; shine.position.set(X(f.x - one * 0.535), Y(y + one * 0.165), -DEEP); shine.scale.setScalar(one * 1.1 * k); }
+    let i = 0, drop = 0; const breeze = 0.5 + gust.value; for (const key of ['tale', 'solo', 'friends', 'editor', 'help', 'settings']) { const s = spots[key]; if (!s) continue; i++; const p = t * 1.25 - i * 0.55, lean = Math.sin(p) * 0.0052 * i ** 0.5 * breeze; drop += Math.sin(p) * 0.0016 * one * breeze; place(key, s.x + drop, s.y, one, { lean, turn: Math.sin(t * 0.9 - i * 0.4) * 0.035 * breeze }); }
+    const f = spots.tale; if (f) { const y = f.y - f.h / 2 - one * 0.058; place('arm', f.x + one * 0.37, y, one); place('lantern', f.x - one * 0.535, y + one * 0.150, one * 0.92, { lean: Math.sin(t * 1.4) * 0.02 * breeze }); shine.visible = true; shine.position.set(X(f.x - one * 0.535), Y(y + one * 0.165), -DEEP); shine.scale.setScalar(one * 1.1 * k); }
     const c = spots.cloth; if (c) { place('cloth', c.x, c.y, c.w / plan.signs.cloth.w); ropes.forEach((r, j) => { const x0 = c.x + (j ? 1 : -1) * c.w * 0.485, y0 = c.y - c.h * 0.44, x1 = j ? Math.max(x0 + 60, c.x + c.w * 0.72) : Math.min(x0 - 40, c.x - c.w * 0.66), y1 = -40, l = Math.hypot(x1 - x0, y1 - y0); r.visible = true; r.position.set(X((x0 + x1) / 2), Y((y0 + y1) / 2), -DEEP); r.scale.set(Math.max(3, c.w * 0.011) * k, l * k, 1); r.rotation.z = -Math.atan2(x1 - x0, y0 - y1); r.material.opacity = fade; }); }
   }
 
@@ -238,7 +241,7 @@ export async function createStreet({ stage, sound }) {
   /** When the change is over the old street is taken away. */
   function settle() { if (B.name === journey.street) { [A, B] = [B, A]; A.U.role.value = 0; A.group.visible = true; B.empty(); } F.value = front = 1e6; heat.value = 0; coming = ''; veil.remove(); }
   /** The calm change: the old street stays as a picture over the new one and fades away. */
-  function linger() { const c = stage.renderer.domElement; stage.renderer.render(scene, camera); veil.width = c.width; veil.height = c.height; veil.getContext('2d').drawImage(c, 0, 0); c.after(veil); }
+  function linger() { const c = stage.renderer.domElement; stage.show(scene, camera, 0.28); veil.width = c.width; veil.height = c.height; veil.getContext('2d').drawImage(c, 0, 0); c.after(veil); }
   function step1(dt) {
     const J = journey.tick(dt), turn = J.turn, k = J.k; hour = asked ?? J.hour; year = force ?? J.year; let flash = 0, secs = 0;
     if (turn && !J.done) {
@@ -249,6 +252,7 @@ export async function createStreet({ stage, sound }) {
     light(hour, turn && !J.done ? turn.from : journey.street, turn && !J.done ? turn.street : '', J.done ? 0 : k, flash); billow(J.done ? null : turn, secs); const w = journey.next; if (w && base && !journey.turn && coming !== w.street && !(B.warm && B.name === w.street) && t > failed && view === wanted) prepare(w.street);
     const sign = `${journey.shows.stop} ${journey.shows.street} ${turn ? 1 : 0} ${journey.next?.revolt ? journey.next.street : ''}`; if (sign !== told) { told = sign; street.onchange?.(); }
   }
+  const deaf = onTongue(async () => { const name = written(), l = await some(name, LIGHTS, false).catch((e) => { console.warn(e); return null; }); if (!l) return; if (stopped || name !== written()) { free(l); return; } for (const k of LIGHTS) { const old = signs[k].image; signs[k].image = l[k].image; signs[k].needsUpdate = true; old?.close?.(); } });
   const street = {
     scene, camera, S: { over: false }, journey, get stopped() { return stopped; }, get view() { return view; }, get hour() { return hour; }, get year() { return year; }, get front() { return front; }, get warm() { return B.warm ? B.name : ''; }, onchange: null,
     /** Whether the change comes with all its motion. Whoever's device asks for less starts without; one tap brings it. */
@@ -258,10 +262,10 @@ export async function createStreet({ stage, sound }) {
     frame(dt) {
       if (stopped) return; for (const f of waiting.splice(0)) f(); t += dt; T.value = t; slow.value += dt * 0.72; gust.value = still ? 0 : 0.5 + 0.5 * Math.sin(t * 0.23) * Math.sin(t * 0.071 + 1) + heat.value * 0.5 * Math.exp(-Math.abs(Math.log(front / 9))); if (!base) return; step1(dt);
       eye.x += ((still ? 0 : pointer.x) - eye.x) * Math.min(1, dt * 1.6); eye.y += ((still ? 0 : pointer.y) - eye.y) * Math.min(1, dt * 1.6); { const d = still ? 0 : 1; camera.position.copy(base.e); camera.position.x += (Math.sin(t * 0.21) * 0.10 + eye.x * 0.10) * d; camera.position.y += (Math.sin(t * 0.33) * 0.025 - eye.y * 0.05) * d; at.copy(base.look); at.x += (base.shift || 0) * 20; camera.lookAt(at); camera.updateMatrixWorld(); right.value.setFromMatrixColumn(camera.matrixWorld, 0); upw.value.setFromMatrixColumn(camera.matrixWorld, 1); dome.position.copy(camera.position); }
-      people(dt); boardsNow(dt); stage.renderer.render(scene, camera);
+      people(dt); boardsNow(dt); stage.show(scene, camera, 0.28);
     },
     ready: null,
-    stop() { if (stopped) return; stopped = true; veil.remove(); for (const f of waiting.splice(0)) f(); removeEventListener('pointermove', move); if (stage.onsize === size) stage.onsize = oldSize; const crowds = new Set([folk.g, heavy.g, wings.g]); scene.traverse((o) => { if (o.isMesh) { if (!crowds.has(o.parent)) o.geometry.dispose(); o.material.dispose?.(); } }); for (const key of [...packs.keys()]) drop(key); free(signs); blank.dispose(); sheets = null; /* a phone needs that memory for the match */ },
+    stop() { if (stopped) return; stopped = true; deaf(); veil.remove(); for (const f of waiting.splice(0)) f(); removeEventListener('pointermove', move); if (stage.onsize === size) stage.onsize = oldSize; const crowds = new Set([folk.g, heavy.g, wings.g]); scene.traverse((o) => { if (o.isMesh) { if (!crowds.has(o.parent)) o.geometry.dispose(); o.material.dispose?.(); } }); for (const key of [...packs.keys()]) drop(key); free(signs); blank.dispose(); sheets = null; /* a phone needs that memory for the match */ },
   };
   [W, H] = stage.size; light(journey.street === 'medieval' ? 18.7 : 12, journey.street, '', 0, 0); street.ready = choose(); await street.ready; return street;
 }

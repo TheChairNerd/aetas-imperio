@@ -2,11 +2,12 @@
 // size, and lets light, rain, dust, moss, snow and fire work on it. No pictures per building, no unwrapping: a new building is finished the moment it is built.
 import * as THREE from 'three/webgpu';
 import { attribute, positionGeometry, positionWorld, positionLocal, cameraPosition, normalLocal, normalWorldGeometry, vec2, vec3, vec4, float, int, mix, step, abs, floor, fract, sin, cos, dot, max, min, fwidth, smoothstep, clamp, texture, texture3D, uniform, uniformArray, varying, normalize, reflect, transformNormalToView, faceDirection, Fn, Discard } from 'three/tsl';
-import { TEX } from './textures.js';
+import { TEX, exactly } from './textures.js';
 import { SKINS, PANES } from '../blocks/skins.js';
 import { order, hold, release } from './mason.js';
 import { leafMaterial } from './green.js';
 import { leavesOf } from './leaves.js';
+import { WATER } from './water.js';
 
 const wool = (q) => fract(sin(dot(q, vec2(12.9898, 78.233))).mul(43758.5453)), one = (t) => float(1).sub(t);
 /** Has the real surfaces on (true) or plain paint, to compare. */
@@ -47,7 +48,7 @@ export function createBlocks(C, Q) {
     if (skin) {
       const layer = int(floor(MORE.x.add(0.5))), upright = step(0.5, MORE.y), at = vec2(mix(u, v, upright), mix(v.negate(), u, upright)).mul(LOOK.x); pic = texture(TEX.build, at).depth(layer).rgb.div(0.214);
       c = base.mul(mix(vec3(1), pic, LOOK.y.mul(mix(float(1), float(0.5), own)).mul(stuff))); rough = LOOK.w;
-      if (Q.fine !== false) { const q = texture(TEX.buildN, at).depth(layer).rgb, dx = q.r.mul(2).sub(1), dy = q.g.mul(2).sub(1), alongU = mix(mix(vec3(1, 0, 0), vec3(0, 0, 1), side), vec3(1, 0, 0), flat), alongV = mix(vec3(0, 1, 0), vec3(0, 0, -1), flat), a = mix(dx, dy.negate(), upright), b = mix(dy, dx, upright), push = alongU.mul(a).add(alongV.mul(b)).mul(LOOK.z.mul(stuff)); normal = transformNormalToView(normalize(turned.add(push))).mul(faceDirection); c = c.mul(mix(float(1), q.b.mul(0.5).add(0.68), stuff.mul(LOOK.y).mul(one(own)))); }
+      if (Q.fine !== false) { const q = exactly(TEX.buildN, at, layer).toVar(), dx = q.r.mul(2).sub(1), dy = q.g.mul(2).sub(1), alongU = mix(mix(vec3(1, 0, 0), vec3(0, 0, 1), side), vec3(1, 0, 0), flat), alongV = mix(vec3(0, 1, 0), vec3(0, 0, -1), flat), a = mix(dx, dy.negate(), upright), b = mix(dy, dx, upright), push = alongU.mul(a).add(alongV.mul(b)).mul(LOOK.z.mul(stuff)); normal = transformNormalToView(normalize(turned.add(push))).mul(faceDirection); c = c.mul(mix(float(1), q.b.mul(0.5).add(0.68), stuff.mul(LOOK.y).mul(one(own)))); }
     }
     // ── what the years do: uneven paint, streaks where rain runs down, dirt in corners and at the foot, edges rubbed bare, moss, rust ──
     const mild = one(own.mul(0.6)).mul(stuff), wall = one(flat).mul(step(abs(nr.y), 0.5)), worn = wear.w.mul(mild), W = fleck.a;
@@ -86,9 +87,9 @@ export function createBlocks(C, Q) {
   // ── the yard a building stands on: its paving, frayed at the edge, and the shade the building throws on the ground round it ──
   let plot = null; const ground = () => { if (plot) return plot; const at = attribute('aSpot', 'vec2'), reach = mine('reach', new THREE.Vector2(1, 1)), tint = uniform(new THREE.Color()).onObjectUpdate(({ object }) => object.userData.tint), LOOK = uniformArray(SKINS.slice(0, 16).map((q) => new THREE.Vector4(q[0], q[1], q[4], q[3])), 'vec4').element(int(floorRow.add(0.5))), q = vec2(at.x, at.y).mul(LOOK.x), layer = int(LOOK.z.add(0.5)), pic = texture(TEX.build, q).depth(layer).rgb.div(0.214), w = positionWorld.xz, d = max(abs(at.x).sub(reach.x), abs(at.y).sub(reach.y)), ragged = d.add(n(w.mul(0.37)).a.sub(0.5).mul(0.75)).add(n(w.mul(1.7)).g.sub(0.5).mul(0.16)), hole = mine('hole', new THREE.Vector2(-1, -1)), solid = step(0, max(abs(at.x).sub(hole.x), abs(at.y).sub(hole.y))), cover = smoothstep(0.16, -0.06, ragged).mul(mine('paved', 1)), sky = air(vec3(at.x, 0.10, at.y)).r, dim = one(smoothstep(0.10, 0.80, sky)), m = plot = new THREE.MeshStandardNodeMaterial({ metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const stone = tint.mul(mix(vec3(1), pic, LOOK.y)).mul(n(w.mul(0.13)).r.mul(0.5).add(0.72)).mul(mix(vec3(1), vec3(0.62, 0.56, 0.46), smoothstep(-0.35, 0.05, ragged))), shadow = dim.mul(0.62), alpha = max(cover, shadow), k = cover.div(max(alpha, 0.001)); m.colorNode = shade(snowed(mix(vec3(0.028, 0.024, 0.018), stone.mul(mix(float(1), float(0.42), dim)), k), smoothstep(0.35, 0.7, sky), 0.35, float(1))); m.opacityNode = alpha.mul(raised.mul(0.8).add(0.2)).mul(solid); m.roughnessNode = float(0.92); m.aoNode = clamp(sky.mul(1.1).add(0.1), 0, 1);
-    if (Q.fine !== false && TEX.buildN) { const g = texture(TEX.buildN, q).depth(layer).rgb; m.normalNode = transformNormalToView(normalize(vec3(g.r.mul(2).sub(1).mul(0.8).mul(cover), 1, g.g.mul(2).sub(1).mul(-0.8).mul(cover)))); } return m; };
-  /** high(x, y) = the height of the land; x, y = where the building stands. */
-  const drape = (m, x, y, base, high) => { const pos = m.geometry.attributes.position, at = m.geometry.attributes.aSpot; for (let i = 0; i < pos.count; i++) pos.setY(i, Math.max(high(x + at.getX(i), y + at.getY(i)), 0) - base + 0.022); pos.needsUpdate = true; m.geometry.computeBoundingSphere(); };
+    if (Q.fine !== false && TEX.buildN) { const g = exactly(TEX.buildN, q, layer).toVar(); m.normalNode = transformNormalToView(normalize(vec3(g.r.mul(2).sub(1).mul(0.8).mul(cover), 1, g.g.mul(2).sub(1).mul(-0.8).mul(cover)))); } return m; };
+  /** high(x, y) = the height of the land; x, y = where the building stands. Over water the sheet ends at the edge of the building. */
+  const drape = (m, x, y, base, high) => { const pos = m.geometry.attributes.position, at = m.geometry.attributes.aSpot, rim = m.userData.size / 2 - 0.02, held = (v) => Math.max(-rim, Math.min(rim, v)); for (let i = 0; i < pos.count; i++) { let u = at.getX(i), v = at.getY(i), h = high(x + u, y + v); if (h < WATER) { u = held(u); v = held(v); h = high(x + u, y + v); } pos.setXYZ(i, u, h - base + 0.022, v); } pos.needsUpdate = true; m.geometry.computeBoundingSphere(); };
   function yardOf(e, q, x, y, base, high, paved = 1) {
     const over = 0.75, W = e.w + over * 2, D = e.d + over * 2, a = Math.max(2, Math.round(W / 0.5)), b = Math.max(2, Math.round(D / 0.5)), g = new THREE.PlaneGeometry(W, D, a, b).rotateX(-Math.PI / 2), pos = g.attributes.position, at = new Float32Array(pos.count * 2); for (let i = 0; i < pos.count; i++) { const u = pos.getX(i), v = pos.getZ(i); at[i * 2] = u; at[i * 2 + 1] = v; } g.setAttribute('aSpot', new THREE.BufferAttribute(at, 2));
     const m = new THREE.Mesh(g, ground()), [row, colour] = floorOf(q); m.receiveShadow = true; m.renderOrder = -1; m.userData = { floor: row, tint: new THREE.Color(colour), reach: new THREE.Vector2(e.w / 2 - 0.04, e.d / 2 - 0.04), paved, lo: e.lo, size: e.size, air: e.air, yard: true, raised: 1 }; drape(m, x, y, base, high); return m;
@@ -96,7 +97,7 @@ export function createBlocks(C, Q) {
 
   let leaf = null; const leafy = () => { if (leaf) return leaf; const m = leaf = leafMaterial(C, { many: false, fill: 0.16 }), was = m.colorNode; m.colorNode = Fn(() => { Discard(raised.lessThan(0.999).and(positionGeometry.y.greaterThan(tall.mul(raised)))); return was; })(); return m; };
   const grown = (e) => { if (e.leaves === undefined) e.leaves = leavesOf(e.green); if (!e.leaves) return null; const m = new THREE.Mesh(e.leaves, leafy()); m.castShadow = Q.level === 'high'; m.receiveShadow = Q.fine !== false; return m; };
-  const thing = (g, m, data) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; q.userData = data; return q; }, facts = (e, q) => ({ lo: e.lo, size: e.size, air: e.air, wear: new THREE.Vector4(...YEARS(q)), floor: floorOf(q)[0], raised: 1, burnt: 0, ghost: 0, tall: e.tall + 0.25 });
+  const thing = (g, m, data) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; q.layers.enable(1); /* seen in the water */ q.userData = data; return q; }, facts = (e, q) => ({ lo: e.lo, size: e.size, air: e.air, wear: new THREE.Vector4(...YEARS(q)), floor: floorOf(q)[0], raised: 1, burnt: 0, ghost: 0, tall: e.tall + 0.25 });
   /** What the mason has built (order() of mason.js, and it must be ready), as something that can stand in a scene. */
   function stand(e, q) { const g = new THREE.Group(), data = facts(e, q); hold(e); if (e.solid) g.add(thing(e.solid, coat('plain'), data)); if (e.clear) { const m = new THREE.Mesh(e.clear, pane()); m.renderOrder = 2; m.userData = data; g.add(m); } const l = grown(e); if (l) { l.userData = data; g.add(l); } g.userData = { data, e, q, back: [e] }; return g; }
   /** The same building, broken; r = order({ ...q, broken: true }). hurt 0–1 = how many pieces have come off, fall = seconds since it came down, -1 = it stands. */

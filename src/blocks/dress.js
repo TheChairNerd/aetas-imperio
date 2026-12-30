@@ -96,7 +96,7 @@ export function dress(k, key, o, w, d) {
     for (let i = 0; i < n; i++) { const name = i < list.length ? list[i] : q.of(ANY[t].split(' ')), [r, build] = THINGS[name], all = G.spots(r, ways); if (!all.length) continue; const wall = /well|statue|car|handcart|garden|graves|dummy|timbers|planks|pipes|tanktrap/.test(name) ? all : all.filter((s) => s.near < r + 0.14), s = q.of(wall.length ? wall : all); k.at(s.x, 0, s.z, () => build(k, q), { turn: s.turn === null ? q(6.28) : s.turn + q.from(-0.12, 0.12) }); G.take(s.x, s.z, r); }
   }
   // ── what grows: bushes in corners, a tree where there is room, tufts along the foot of the walls ──
-  if (!['field', 'fishtrap', 'harbour', 'rail'].includes(key)) {
+  if (!['field', 'fishtrap', 'harbour', 'rail', 'railbridge'].includes(key)) {
     const tint = HERBS[o.r || 'eu'], free = d > 1 ? G.spots(small ? 0.1 : 0.16, ways) : []; let trees = G.spots(0.34, ways).filter((s) => s.near > 0.36 || s.near === 9 || true); const edge = (s) => max(abs(s.x) / (w / 2), abs(s.z) / (d / 2));
     if (!small && trees.length && q.yes(0.55 * green + (o.l === 'ws' && o.a > 5 ? 0.3 : 0))) { trees.sort((a, b) => edge(b) - edge(a)); const s = trees[floor(q(min(trees.length, 24)))]; if (s.z < d * 0.3 || q.yes(0.4)) { tree(k, s.x, s.z, (o.a > 5 ? 0.72 : 0.8) * q.from(0.85, 1.2), o.a > 5 ? 'oak' : wood(o)); G.take(s.x, s.z, 0.3); } }
     const by = G.spots(small ? 0.1 : 0.15, ways).filter((s) => s.near < 0.3); for (let i = 0, n = round2((small ? 1 : 1.5 + w * d * 0.22) * green); i < n && by.length; i++) { const s = q.of(by); if (G.spotFree?.(s) === false) continue; bush(k, s.x, s.z, q.from(0.1, small ? 0.12 : 0.17), q.of(tint)); }

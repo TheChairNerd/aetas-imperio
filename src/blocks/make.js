@@ -5,7 +5,7 @@ import { airOf } from './air.js';
 import { prop, isProp } from './props.js';
 
 /** Two wishes that look the same get the same name. */
-export function nameOf(q) { if (isProp(q.key)) return [q.key, q.a, q.l || '-', q.v || 0, ...(q.key === 'x.nuke' || q.key === 'x.mender' ? [q.team] : [])].join('|'); const f = follows(q.key, q.a), region = f === 'region' || f === 'both', line = q.a > 5 && (f === 'line' || f === 'both'); return [q.key, q.a, region ? q.r + q.p : '-', line ? q.l : '-', q.key === 'cottage' || q.key === 'rail' ? q.v || 0 : (q.v || 0) % 3, q.team, q.bare ? 1 : 0, q.m ?? '-', q.part || '-'].join('|'); }
+export function nameOf(q) { if (isProp(q.key)) return [q.key, q.a, q.l || '-', q.v || 0, ...(q.key === 'x.nuke' || q.key === 'x.mender' ? [q.team] : [])].join('|'); const f = follows(q.key, q.a), region = f === 'region' || f === 'both', line = q.a > 5 && (f === 'line' || f === 'both'); return [q.key, q.a, region ? q.r + q.p : '-', line ? q.l : '-', q.key === 'cottage' || q.key.startsWith('rail') ? q.v || 0 : (q.v || 0) % 3, q.team, q.bare ? 1 : 0, q.m ?? '-', q.part || '-'].join('|'); }
 
 /** Corners that are the same in everything are kept once. */
 export function joined(o) {

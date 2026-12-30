@@ -1,8 +1,9 @@
 // The meeting place on this computer:  npm run meet  (port 8795). The game finds it by itself while you work on it with  npm run dev ;
 // a version for the internet is built with its address in VITE_HM_MEET, for example  VITE_HM_MEET=wss://play.example.com .
-import { WebSocketServer } from 'ws'; import crypto from 'node:crypto'; import { createMeet, memoryKv } from './meet.js';
-const port = +(process.env.PORT || 8795), allow = (process.env.ALLOW_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean), sockets = new Map();
-const meet = createMeet({ kv: memoryKv(), send: async (id, m) => { const ws = sockets.get(id); if (ws?.readyState !== 1) return false; ws.send(JSON.stringify(m)); return true; } });
-const wss = new WebSocketServer({ port, maxPayload: 64 * 1024, verifyClient: ({ origin }) => !allow.length || allow.includes(origin) });
+import { WebSocketServer } from 'ws'; import crypto from 'node:crypto'; import http from 'node:http'; import { createMeet, memoryKv, askAt } from './meet.js'; import { drawer } from './songs.js';
+const port = +(process.env.PORT || 8795), allow = (process.env.ALLOW_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean), sockets = new Map(), songs = drawer(`http://localhost:${port}`);
+const meet = createMeet({ kv: memoryKv(), songs, verify: process.env.OWNER_CHECK ? askAt(process.env.OWNER_CHECK) : null, send: async (id, m) => { const ws = sockets.get(id); if (ws?.readyState !== 1) return false; ws.send(JSON.stringify(m)); return true; } });
+const web = http.createServer((req, res) => { if (!songs.answer(req, res)) { res.writeHead(426); res.end(); } }); web.listen(port);
+const wss = new WebSocketServer({ server: web, maxPayload: 64 * 1024, verifyClient: ({ origin }) => !allow.length || allow.includes(origin) });
 wss.on('connection', (ws) => { const id = crypto.randomUUID(); sockets.set(id, ws); let chain = Promise.resolve(), n = 0, at = Date.now(); ws.live = true; ws.on('pong', () => { ws.live = true; }); ws.on('message', (raw) => { const t = Date.now(); if (t - at > 5000) { at = t; n = 0; } if (++n > 400) return; let m; try { m = JSON.parse(raw); } catch { return; } chain = chain.then(() => meet.hear(id, m)).catch((e) => console.error(e)); }); ws.on('close', () => { sockets.delete(id); chain = chain.then(() => meet.drop(id)).catch((e) => console.error(e)); }); ws.on('error', () => {}); });
 setInterval(() => wss.clients.forEach((ws) => { if (!ws.live) return ws.terminate(); ws.live = false; ws.ping(); }), 20000); console.log(`The meeting place is open: ws://localhost:${port}`);

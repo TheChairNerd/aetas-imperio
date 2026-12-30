@@ -4,12 +4,12 @@ const RIDE = ['ride1', 'ride2'], SEA = ['ship1', 'ship2'], CREW = ['crew1'], BOW
 const WHO = { folk: ['folk1', 'folk2'], guard: ['foot1', 'foot2'], foot: ['foot2', 'foot1'], bow: BOW, skirm: BOW, gun: ['foot1', 'foot2'], blast: ['foot1'], rider: RIDE, heavy: ['ride2', 'ride1'], mount: RIDE, camel: ['ride2', 'ride1'], bolt: CREW, ram: CREW, stone: CREW, mango: CREW, cannon: CREW, engine: CREW, friar: ['monk1'], cart: ['cart1'], crown: ['king1'], boat: SEA, ship: SEA, burner: SEA, burster: SEA };
 /** From the fifth age on other people answer (tools/audio/people_later.py): by what they are and by the age. */
 const RIFLE = ['rifle1', 'rifle2'], SQUAD = ['squad1', 'squad2'], VAC = ['vac1', 'vac2'], line = (age) => (age < 7 ? RIFLE : age < 8 ? SQUAD : VAC);
-const LATER = { settler: (a) => (a < 7 ? ['hand1', 'hand2'] : ['tech1', 'tech2']), trooper: line, grenadier: line, marksman: line, rover: line, tank: () => ['armor1'], carrier: () => ['armor1'], fieldgun: (a) => (a < 7 ? ['gunc1'] : ['armor1']), flyer: () => ['wing1', 'wing2'], friar: (a) => (a < 6 ? null : ['doc1']), trader: (a) => (a < 6 ? null : ['haul1']) };
+const LATER = { settler: (a) => (a < 7 ? ['hand1', 'hand2'] : ['tech1', 'tech2']), trooper: line, grenadier: line, marksman: line, rover: line, tank: () => ['armor1'], carrier: () => ['armor1'], fieldgun: (a) => (a < 7 ? ['gunc1'] : ['armor1']), bomber: () => ['wing1', 'wing2'], flyer: () => ['wing1', 'wing2'], friar: (a) => (a < 6 ? null : ['doc1']), trader: (a) => (a < 6 ? null : ['haul1']) };
 /** Each kind of country speaks a shade higher or lower. */
 const SHADE = { river: 1, timber: 0.965, coast: 1.025, felt: 0.985 };
 
-export async function createPeople(ctx, out, rate) {
-  const sheet = await loadSheet('people', rate), all = {}; for (const k of Object.keys(sheet)) (all[k.replace(/\d+$/, '')] ||= []).push(k); const said = {}, news = []; let age = 0, now = null, until = 0, quiet = 0, shade = 1, taps = 0, lastUnit = 0;
+export async function createPeople(ctx, out, rate, name = 'people') {
+  const sheet = await loadSheet(name, rate), all = {}; for (const k of Object.keys(sheet)) (all[k.replace(/\d+$/, '')] ||= []).push(k); const said = {}, news = []; let age = 0, now = null, until = 0, quiet = 0, shade = 1, taps = 0, lastUnit = 0;
   function speak(set, { v = 0.8, r = 1, herald = false } = {}) {
     const l = all[set]; if (!l || ctx.state !== 'running') return false; const t = ctx.currentTime, fresh = l.filter((k) => k !== said[set]), k = (fresh.length ? fresh : l)[Math.floor(Math.random() * (fresh.length || l.length))]; said[set] = said.last = k; if (now) { try { now.g.gain.setTargetAtTime(0.0001, t, 0.03); now.s.stop(t + 0.15); } catch { /* it had finished */ } }
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = sheet[k]; s.playbackRate.value = r; g.gain.value = v; s.connect(g).connect(out); s.start(t + 0.02); now = { s, g, herald }; until = t + s.buffer.duration / r + 0.1; s.onended = () => g.disconnect(); return true;

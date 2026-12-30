@@ -25,10 +25,10 @@ def bare(man, tone='#c78b66', beard=0.35):
         for p in q.data.polygons: d = unit(np.array(p.center) - c) @ unit(np.array([0, -1, 0.06])); p.material_index = 2 if d > 0.965 else 1 if d > 0.86 else 0
         L.append(q)
     return L
-def hair(man, col, low=lambda x, y: 1.57, moustache=True, whiskers=True):
+def hair(man, col, low=lambda x, y: 1.57, moustache=True, whiskers=True, crown=False):
     """Short hair as a rough cap of its own, with loose ends; brows, moustache and whiskers as locks."""
     m = stuff('hair', col, mottle=0.35, wear=0.5, dirt=0.7, bump=0.6, scale=60.0, streak=(1.0, 1.0, 0.18)); T = man.headtree = getattr(man, 'headtree', None) or tree(man.cut(lambda C: (C[:, 2] > 1.42) & (np.abs(C[:, 0]) < 0.105), 'h0', man.fine)); L = []
-    c = man.cut(lambda C: (C[:, 2] > np.array([low(abs(a), b) for a, b in C[:, :2]])) & (C[:, 2] < 1.608) & (C[:, 1] > np.where(C[:, 2] > 1.612, -0.128, -0.062)) & ((C[:, 2] > 1.59) | (np.abs(C[:, 0]) < 0.082)), 'hair', man.fine); V, N = co(c.data), normals(c.data); w = 0.0035 + 0.0016 * np.sin(V[:, 0] * 330 + 5 * np.sin(V[:, 2] * 60)) * np.sin(V[:, 1] * 310); put(c.data, blur(c.data, V + N * w[:, None], 0.5, 1)); thicken(c, 0.004, 0); c.data.materials.append(m); L.append(c)
+    c = man.cut(lambda C: (C[:, 2] > np.array([low(abs(a), b) for a, b in C[:, :2]])) & (C[:, 2] < (9 if crown else 1.608)) & (C[:, 1] > np.where(C[:, 2] > 1.612, -0.128, -0.062)) & ((C[:, 2] > 1.59) | (np.abs(C[:, 0]) < 0.082)), 'hair', man.fine); V, N = co(c.data), normals(c.data); w = 0.0035 + 0.0016 * np.sin(V[:, 0] * 330 + 5 * np.sin(V[:, 2] * 60)) * np.sin(V[:, 1] * 310); put(c.data, blur(c.data, V + N * w[:, None], 0.5, 1)); thicken(c, 0.004, 0); c.data.materials.append(m); L.append(c)
     def locks(pts, d, n, length, r, along, drop=0.4, spread=0.16):
         P = curve(pts, n); R, D = [], []
         for q in P:
@@ -307,9 +307,15 @@ def h_rail():
 
 VIEW = [((0, -3, 1.2), (0, 0, 0.87), 1.95), ((-2.2, -2.2, 1.7), (0, 0, 0.87), 1.95), ((2.0, 2.4, 1.7), (0, 0, 0.87), 1.95), ((-1.2, -2.6, 1.8), (0, -0.02, 1.52), 0.50)]; GUNVIEW = [((0, -3, 0.9), (0.12, 0, 0.8), 1.4), ((0.8, 2, 1.8), (0.12, 0, 0.8), 1.4)]
 ARMS = {'h_longrifle', 'h_scoped', 'h_sniperrifle', 'h_railgun'}
-if __name__ == '__main__':
+def core(man, L):
+    """A closed body just under the skin, for those who show much of it: castbake.py makes its light body from what has an inside, and bare skin is only a sheet."""
+    from mathutils.kdtree import KDTree
+    bpy.context.view_layer.update(); P = np.concatenate([co(o.data) for o in L if o and 'Col' in o.data.color_attributes]); k = KDTree(len(P)); [k.insert(p, i) for i, p in enumerate(P.tolist())]; k.balance(); o = bpy.data.objects.new('core', man.body); sc.collection.objects.link(o); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4]); bm.to_mesh(o.data); bm.free(); V, N = co(o.data), normals(o.data); far = np.array([k.find(p)[2] for p in V.tolist()]); put(o.data, V - N * np.where(far < 0.012, 0.0016, 0.0080)[:, None]); o.data.materials.append(stuff('core', '#9a6a4c')); return o
+def run(table):
     import time
     for n in NAMES:
-        t = time.time(); L = globals()[n]()
-        if n in ARMS: clean(L)
-        o = master(L, n, OUT); n in ARMS and o.data.transform(Matrix.Translation((0, 0, 0.8))); photograph(f'{PICS}/{n}', GUNVIEW if n in ARMS else VIEW, (1400, 700) if n in ARMS else (720, 1040)); bpy.data.objects.remove(o); print('MADE', n, round(time.time() - t, 1), 's', flush=True)
+        t = time.time(); L = table[n](); gun_ = n in ARMS or table.get('LOOSE') and n in table['LOOSE']
+        if gun_: clean(L)
+        elif Man.last and table.get('CORE') and n in table['CORE']: L.append(core(Man.last, L))
+        o = master(L, n, OUT); gun_ and o.data.transform(Matrix.Translation((0, 0, 0.8))); photograph(f'{PICS}/{n}', GUNVIEW if gun_ else VIEW, (1400, 700) if gun_ else (720, 1040)); bpy.data.objects.remove(o); MATS.clear(); print('MADE', n, round(time.time() - t, 1), 's', flush=True)
+if __name__ == '__main__': run(globals())

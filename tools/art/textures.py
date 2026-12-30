@@ -114,8 +114,8 @@ if len(sys.argv) > 3: sys.exit()  # only the buildings
 atlas = Image.open(f'{src}/ground/color.jpg').convert('RGB')
 def land(i=None, f=None, mean=None, bump=3.5):
     c = (np.asarray(atlas.crop((0, i * 512, 512, i * 512 + 512)), np.float32) / 255) if f is None else load(f); c = c / np.maximum(blur(c, 80), 0.04) * c.mean((0, 1)); c = c if mean is None else c / c.mean((0, 1)) * np.array(mean, np.float32); h = grey(c); lo, hi = np.percentile(h, [2, 98]); h = np.clip((h - lo) / (hi - lo + 1e-6), 0, 1); return np.clip(c, 0, 1), np.dstack([slope(h, bump), h])
-# 0 grass, 1 lush grass, 2 leafy grass, 3 dry grass, 4 earth, 5 sand, 6 mossy rock, 7 forest floor
-GROUND = [land(f='turf/Grass004/color.jpg', mean=(0.36, 0.43, 0.19)), land(11, mean=(0.41, 0.50, 0.21)), land(20, mean=(0.37, 0.41, 0.19)), land(2, mean=(0.60, 0.50, 0.27)), land(0, mean=(0.50, 0.41, 0.30)), land(5, mean=(0.70, 0.60, 0.45)), land(15, mean=(0.47, 0.46, 0.42)), land(3, mean=(0.42, 0.33, 0.21))]
+# 0 grass, 1 lush grass, 2 leafy grass, 3 dry grass, 4 earth, 5 sand, 6 mossy rock, 7 forest floor, 8 dry dusty earth, 9 loose stones
+GROUND = [land(f='turf/Grass004/color.jpg', mean=(0.36, 0.43, 0.19)), land(11, mean=(0.41, 0.50, 0.21)), land(20, mean=(0.37, 0.41, 0.19)), land(2, mean=(0.60, 0.50, 0.27)), land(0, mean=(0.50, 0.41, 0.30)), land(5, mean=(0.70, 0.60, 0.45)), land(15, mean=(0.47, 0.46, 0.42)), land(3, mean=(0.42, 0.33, 0.21)), land(16, mean=(0.60, 0.51, 0.40), bump=3.0), land(14, mean=(0.56, 0.50, 0.43), bump=5.0)]
 save('ground', GROUND)
 
 # plants.webp: 4 x 2 pictures of 512 px with clear backgrounds: oak, ash, pine, ivy / grass, dry grass, flowers, reeds

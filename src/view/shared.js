@@ -2,8 +2,8 @@
 import * as THREE from 'three/webgpu';
 import { uniform, texture, positionWorld, normalWorld, vec2, vec3, vec4, float, mix, smoothstep, max, abs, length } from 'three/tsl';
 
-export const TEAM = ['#2f5fae', '#b3332a', '#d29a2c', '#2f8a52', '#7a4aa8', '#cf6c2a', '#2f95a3', '#cfcabd'].map((c) => new THREE.Color(c));
-export const TEAM_CSS = ['#4f8df0', '#e4574c', '#f0bf47', '#4cbd76', '#a871dd', '#f29a55', '#55c6d3', '#e9e6dc'];
+export const TEAM = ['#2f5fae', '#b3332a', '#d29a2c', '#2f8a52', '#7a4aa8', '#cf6c2a', '#2f95a3', '#cfcabd', '#ec8fce', '#26282d', '#a8d83a', '#8ec4f2', '#6a4022', '#7a1550', '#1b2068', '#cb2ba6'].map((c) => new THREE.Color(c));
+export const TEAM_CSS = ['#4f8df0', '#e4574c', '#f0bf47', '#4cbd76', '#a871dd', '#f29a55', '#55c6d3', '#e9e6dc', '#ffa9e0', '#6d7380', '#bdf04e', '#a9d8ff', '#a8764c', '#b83a80', '#4a55c8', '#ee4fc6'];
 
 let noiseTex = null;
 /** r = soft clouds, g = fine grain, b = cracks between cells, a = middle size. Repeats without a seam. */
@@ -19,7 +19,10 @@ export function noisePicture() {
   noiseTex = new THREE.DataTexture(px, S, S); noiseTex.wrapS = noiseTex.wrapT = THREE.RepeatWrapping; noiseTex.magFilter = THREE.LinearFilter; noiseTex.minFilter = THREE.LinearMipmapLinearFilter; noiseTex.generateMipmaps = true; noiseTex.anisotropy = 4; noiseTex.needsUpdate = true; return noiseTex;
 }
 
-export function createShared(N, clouds = false) {
+/** Takes the poison out of a green: grass and leaves are olive in life, never emerald. keep: how much of the old colour stays */
+export const tame = (c, keep = 0.6) => { const v = vec3(c); return mix(vec3(v.dot(vec3(0.30, 0.59, 0.11))).mul(vec3(0.99, 1.06, 0.50)), v, keep); };
+
+export function createShared(N, clouds = false, least = false) {
   const U = { time: uniform(0), snow: uniform(0), ice: uniform(0), autumn: uniform(0), bare: uniform(0), lush: uniform(0.6), bloom: uniform(0), grow: uniform(0.5), size: uniform(N), sky: uniform(new THREE.Color(0.35, 0.4, 0.45)), sun: uniform(new THREE.Color(1, 0.9, 0.7)),
     // what the pointer is over, and what was just ordered: a place on the land (x, z), how wide, and how strong; then its colour and the height of its foot
     over: uniform(new THREE.Vector4(0, 0, 1, 0)), overC: uniform(new THREE.Vector4(1, 1, 1, 0)), aim: uniform(new THREE.Vector4(0, 0, 1, 0)), aimC: uniform(new THREE.Vector4(1, 1, 1, 0)) };
@@ -27,13 +30,12 @@ export function createShared(N, clouds = false) {
   const noise = noisePicture(), n = (p) => texture(noise, p);
   /** 0 = never seen, about a half = seen before, 1 = in sight. */
   const veil = () => smoothstep(0.02, 1, texture(veilTex, positionWorld.xz.div(U.size)).r);
-  const rim = () => { const p = positionWorld.xz, q = max(p.negate(), p.sub(U.size)); return smoothstep(0.5, 15, max(q.x, q.y)).mul(0.86).oneMinus(); };
   /** Lights up one thing: strongly above its foot, faintly on the ground round it. A width below zero means a square, for buildings. */
   const lit = (c, at, col) => { const d = abs(positionWorld.xz.sub(at.xy)), far = at.z.lessThan(0).select(max(d.x, d.y).div(at.z.abs()), length(d).div(at.z.abs())), k = smoothstep(1.12, 0.86, far).mul(at.w).mul(smoothstep(0.03, 0.30, positionWorld.y.sub(col.w)).mul(0.85).add(0.15)); return vec3(c).mul(col.xyz.mul(k).mul(1.5).add(1)).add(col.xyz.mul(k).mul(0.055)); };
   /** Shadows of clouds that drift over the land. */
   const drift = (c) => { if (!clouds) return vec3(c); const k = smoothstep(0.50, 0.66, n(positionWorld.xz.mul(0.0105).add(U.time.mul(vec2(0.0021, 0.0013)))).r); return vec3(c).mul(mix(vec3(1), vec3(0.66, 0.72, 0.82), k)); };
-  const shade = (raw) => { const c0 = drift(raw), c = lit(lit(c0, U.over, U.overC), U.aim, U.aimC), v = veil().mul(rim()), dim = vec3(c).dot(vec3(0.3, 0.59, 0.11)); return mix(vec3(0.012, 0.014, 0.018), mix(vec3(dim).mul(vec3(0.42, 0.45, 0.52)), vec3(c), smoothstep(0.45, 0.95, v)), smoothstep(0.0, 0.42, v)); };
+  const shade = (raw) => { const c0 = drift(raw), c = lit(lit(c0, U.over, U.overC), U.aim, U.aimC), v = veil(), dim = vec3(c).dot(vec3(0.3, 0.59, 0.11)); return mix(vec3(0.012, 0.014, 0.018), mix(vec3(dim).mul(vec3(0.42, 0.45, 0.52)), vec3(c), smoothstep(0.45, 0.95, v)), smoothstep(0.0, 0.42, v)); };
   /** Lays snow on whatever faces the sky. */
-  const snowed = (c, k = 1, sharp = 0.35, up = normalWorld.y) => { const m = n(positionWorld.xz.mul(0.23)).a, lie = smoothstep(float(0.98).sub(U.snow.mul(0.95)), float(0.98).sub(U.snow.mul(0.95)).add(sharp), float(up).mul(0.72).add(m.mul(0.42))); return mix(vec3(c), mix(vec3(0.34, 0.41, 0.54), vec3(0.58, 0.63, 0.71), smoothstep(0.25, 0.7, m)), lie.mul(k).mul(smoothstep(0.02, 0.42, up)).mul(m.mul(0.35).add(0.74)).mul(smoothstep(0.02, 0.2, U.snow))); };
+  const snowed = (c, k = 1, sharp = 0.35, up = normalWorld.y) => { const m = least ? float(0.5) : n(positionWorld.xz.mul(0.23)).a, lie = smoothstep(float(0.98).sub(U.snow.mul(0.95)), float(0.98).sub(U.snow.mul(0.95)).add(sharp), float(up).mul(0.72).add(m.mul(0.42))); return mix(vec3(c), mix(vec3(0.34, 0.41, 0.54), vec3(0.58, 0.63, 0.71), smoothstep(0.25, 0.7, m)), lie.mul(k).mul(smoothstep(0.02, 0.42, up)).mul(m.mul(0.35).add(0.74)).mul(smoothstep(0.02, 0.2, U.snow))); };
   return { N, U, seen, veilTex, n, noise, veil, shade, snowed };
 }

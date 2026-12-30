@@ -1,5 +1,6 @@
 """The painted boards that hang in the title's street and the cloth with the name of the game.
   blender -b --factory-startup -P tools/art/signs.py -- <textures> <lettering.ttf> <out folder> signs [pixels for one unit] [samples]
+TONGUE=es before it paints the Spanish boards; they have the same sizes and places as the English ones.
 Each is photographed straight from the front, once in sunlight, once under the sky and once by lamplight."""
 import sys, os
 sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -42,11 +43,16 @@ def badge(k, x, y, r, z, kind):
                 w_, h_ = 0.024 * s, 0.056 * s; edge = lambda v: np.where(v < 0.4, 1.0, np.sqrt(np.clip(1 - ((v - 0.4) / 0.6) ** 1.9, 0, 1))); V, F = grid(np.linspace(-1, 1, 9), np.linspace(0, 1, 16), lambda u, v: np.stack([u * w_ * edge(v), h_ * 0.5 - v * h_, 0.010 * (1 - u * u) + (0.006 if q > 0 else 0)], 1))
                 with k.at(q * 0.024 * s, 0.002, 0.008, 0, 0, -q * 0.16): k.put(Tpl(V, F[:, ::-1]), 'paint', '#c23a30' if q < 0 else '#e8dcb8', vary=0.0); E = [(u * w_, h_ * 0.5) for u in np.linspace(-1, 1, 7)] + [(w_ * float(edge(np.array([v]))[0]), h_ * 0.5 - v * h_) for v in np.linspace(0.05, 1, 14)] + [(-w_ * float(edge(np.array([v]))[0]), h_ * 0.5 - v * h_) for v in np.linspace(1, 0, 14)]; k.put(swept([(a, b, 0.004 + (0.006 if q > 0 else 0)) for a, b in E], 0.0028 * s, 8), 'gold', G); k.put(swept([(0, h_ * 0.42, 0.013 + (0.006 if q > 0 else 0)), (0, -h_ * 0.42, 0.012 + (0.006 if q > 0 else 0))], 0.0026 * s, 6), 'gold', G); k.put(swept([(-w_ * 0.9, h_ * 0.12, 0.006 + (0.006 if q > 0 else 0)), (0, h_ * 0.12, 0.013 + (0.006 if q > 0 else 0)), (w_ * 0.9, h_ * 0.12, 0.006 + (0.006 if q > 0 else 0))], 0.0026 * s, 6), 'gold', G)
         elif kind == 'land': L([(-0.050, -0.030), (-0.022, 0.030), (-0.004, -0.004), (0.014, 0.040), (0.050, -0.030)], 0.0050); L([(-0.052, -0.030), (0.052, -0.030)], 0.0050); L([(-0.040, -0.044), (-0.020, -0.039), (0.0, -0.044), (0.020, -0.039), (0.040, -0.044)], 0.0034); L(circ(-0.034, 0.040, 0.010), 0.0034)
+        elif kind == 'crown':
+            L([(-0.046, -0.026), (-0.054, 0.026), (-0.027, 0.000), (0.0, 0.042), (0.027, 0.000), (0.054, 0.026), (0.046, -0.026), (-0.046, -0.026)], 0.0056); L([(-0.044, -0.040), (0.044, -0.040)], 0.0056)
+            k.put(ball(0.0085 * s, 0.0085 * s, 12, 6), 'gold', G, [(q * s, v * s, 0.010) for q, v in ((-0.054, 0.034), (0.0, 0.051), (0.054, 0.034))], rot(0, Q90)); k.put(ball(0.0070 * s, 0.0060 * s, 12, 6), 'paint', '#3f8f6a', [(q * s, -0.012 * s, 0.010) for q in (-0.022, 0.0, 0.022)], rot(0, Q90))
         elif kind == 'book':
             for q in (-1, 1): V, F = grid(np.linspace(0, 1, 14), np.linspace(-1, 1, 5), lambda u, v: np.stack([q * u * 0.052 * s, (v * 0.032 + 0.012 * np.sin(u * PI * 0.9) - 0.004) * s, (0.004 + 0.012 * np.sin(u * PI * 0.85)) * s], 1)); k.put(Tpl(V, F if q > 0 else F[:, ::-1]), 'paint', '#efe3c4', vary=0.0); L([(q * 0.052, -0.036 + 0.004), (q * 0.052, 0.034)], 0.0032); [k.put(swept([(q * a * s, (b + 0.012 * math.sin(a / 0.052 * PI * 0.9)) * s, (0.007 + 0.012 * math.sin(a / 0.052 * PI * 0.85)) * s) for a in np.linspace(0.008, 0.044, 8)], 0.0013 * s, 5), 'wood', '#4a3222') for b in (-0.022, -0.010, 0.002, 0.014)]
             L([(0, -0.036), (0, 0.030)], 0.0040)
         elif kind == 'key': L(circ(-0.030, 0, 0.018), 0.0058); L([(-0.012, 0), (0.052, 0)], 0.0056); L([(0.046, 0), (0.046, -0.022)], 0.0056); L([(0.030, 0), (0.030, -0.017)], 0.0056)
-SIGNS = dict(solo=('Play alone', 1.0, 0.225, '#7a1f1a', 'sword'), friends=('Play with friends', 1.0, 0.225, '#1f4668', 'friends'), editor=('Make a land', 1.0, 0.180, '#31532c', 'land'), help=('How to play', 1.0, 0.180, '#5c3a1c', 'book'), settings=('Settings', 1.0, 0.180, '#3c3a44', 'key'))
+SIGNS = dict(tale=('Campaign', 1.0, 0.225, '#4b2a5e', 'crown'), solo=('Play alone', 1.0, 0.225, '#7a1f1a', 'sword'), friends=('Play with friends', 1.0, 0.225, '#1f4668', 'friends'), editor=('Make a land', 1.0, 0.180, '#31532c', 'land'), help=('How to play', 1.0, 0.180, '#5c3a1c', 'book'), settings=('Settings', 1.0, 0.180, '#3c3a44', 'key'))
+SPANISH = dict(tale='Campaña', solo='Jugar solo', friends='Jugar con amigos', editor='Crear un terreno', help='Cómo se juega', settings='Ajustes')
+if os.environ.get('TONGUE') == 'es': SIGNS = {k: (SPANISH[k], *v[1:]) for k, v in SIGNS.items()}
 near, spots, y = Kit(3), {}, 0.0
 for key, (text, w, h, col, pic) in SIGNS.items():
     t = board(near, 0, y, w, h, col, '#2a1a12', 0); r = h * 0.335; badge(near, -w / 2 + 0.030 + r + 0.052, y, r, t + 0.003, pic); x0 = -w / 2 + 0.030 + 2 * r + 0.052; size = h * 0.56; width = letters(text, 0, -9, 0, size, 'gold', G); room = w / 2 - 0.066 - x0 - 0.034

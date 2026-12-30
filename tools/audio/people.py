@@ -3,11 +3,11 @@ copied), checked by Qwen3-ASR, and packed into one sheet. Runs with ComfyUI's ow
   python people.py speak <work> --take 0      (again with --take 1, 2)
   python people.py listen <work>
   python people.py pack <work> <public/audio>"""
-import os, sys, json, re, time, difflib, zlib, subprocess, argparse
+import os, sys, json, re, time, difflib, zlib, subprocess, argparse, unicodedata
 os.environ['HF_HUB_OFFLINE'] = '1'; os.environ['TRANSFORMERS_OFFLINE'] = '1'
 import numpy as np
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-TTS = 'Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice'; ASR = 'Qwen/Qwen3-ASR-1.7B'; SR = 24000
+TTS = 'Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice'; ASR = 'Qwen/Qwen3-ASR-1.7B'; SR = 24000; TONGUE = 'English'
 # speaker, manner, pitch, tempo, tone
 CAST = {
  'folk1': ('vivian', 'A cheerful farm woman answering a neighbour across a field: warm, quick, friendly, British English.', 0.97, 1.03, 'clear'),
@@ -45,24 +45,25 @@ L = {
 }
 LINES = [dict(id=f'{w}_{k}{i + 1}', who=w, text=t) for w, d in L.items() for k, l in d.items() for i, t in enumerate(l)]
 TONE = {'warm': 'equalizer=f=190:t=q:w=1:g=2,equalizer=f=3000:t=q:w=1:g=1', 'clear': 'equalizer=f=250:t=q:w=1:g=-1.5,equalizer=f=3400:t=q:w=1:g=2', 'dark': 'equalizer=f=170:t=q:w=1:g=3,equalizer=f=4200:t=q:w=1:g=-1'}
-wav = lambda work, i, t: os.path.join(work, f'{i}.{t}.wav'); plain = lambda t: re.sub(r'[^a-z0-9]+', '', t.lower())
+wav = lambda work, i, t: os.path.join(work, f'{i}.{t}.wav'); plain = lambda t: re.sub(r'[^a-z0-9]+', '', unicodedata.normalize('NFD', t.lower()))
 def speak(a):
     import torch, soundfile as sf
     from qwen_tts import Qwen3TTSModel
-    os.makedirs(a.work, exist_ok=True); todo = sorted([l for l in LINES if not os.path.exists(wav(a.work, l['id'], a.take))], key=lambda l: len(l['text'])); torch.cuda.set_per_process_memory_fraction(min(1.0, 12 * 2 ** 30 / torch.cuda.get_device_properties(0).total_memory)); m = Qwen3TTSModel.from_pretrained(TTS, device_map='cuda:0', dtype=torch.bfloat16, attn_implementation='sdpa'); torch.manual_seed(900 + a.take); t0 = time.time()
-    for b in range(0, len(todo), 24):
-        part = todo[b:b + 24]; out, sr = m.generate_custom_voice(text=[l['text'] for l in part], speaker=[CAST[l['who']][0] for l in part], language=['English'] * len(part), instruct=[CAST[l['who']][1] for l in part], max_new_tokens=int(50 + max(len(l['text']) for l in part) * 1.8), temperature=0.85)
+    os.makedirs(a.work, exist_ok=True); only = getattr(a, 'only', None); todo = sorted([l for l in LINES if not os.path.exists(wav(a.work, l['id'], a.take)) and (not only or l['id'] in only)], key=lambda l: len(l['text'])); torch.cuda.set_per_process_memory_fraction(min(1.0, 15 * 2 ** 30 / torch.cuda.get_device_properties(0).total_memory)); m = Qwen3TTSModel.from_pretrained(TTS, device_map='cuda:0', dtype=torch.bfloat16, attn_implementation='sdpa'); torch.manual_seed(900 + a.take); t0 = time.time()
+    b = 0
+    while b < len(todo):      # long lines go in small company, or the card runs out of room
+        part = [l for i, l in enumerate(todo[b:b + 24]) if i < 1 or (i + 1) * len(l['text']) <= 2000]; torch.cuda.empty_cache(); out, sr = m.generate_custom_voice(text=[l['text'] for l in part], speaker=[CAST[l['who']][0] for l in part], language=[TONGUE] * len(part), instruct=[CAST[l['who']][1] for l in part], max_new_tokens=int(50 + max(len(l['text']) for l in part) * 1.8), temperature=0.85)
         for l, x in zip(part, out): sf.write(wav(a.work, l['id'], a.take), x, sr, subtype='PCM_16')
-        print(b + len(part), 'of', len(todo), f'{time.time() - t0:.0f} s', flush=True)
+        b += len(part); print(b, 'of', len(todo), f'{time.time() - t0:.0f} s', flush=True)
 def frames(x, n=480): k = len(x) // n; return 10 * np.log10(np.mean(x[:k * n].reshape(k, n) ** 2, axis=1) + 1e-10)
 def span(x): d = frames(x); on = np.flatnonzero(d > max(d.max() - 34, -50)); return (0, len(x)) if not len(on) else (max(0, on[0] * 480 - 240), min(len(x), (on[-1] + 1) * 480 + 1200))
 def listen(a):
     import torch, soundfile as sf
     from qwen_asr import Qwen3ASRModel
-    files = [(l, t, f) for l in LINES for t in range(6) if os.path.exists(f := wav(a.work, l['id'], t))]; m = Qwen3ASRModel.from_pretrained(ASR, dtype=torch.bfloat16, device_map='cuda:0', max_inference_batch_size=48); out = {}
+    o = os.path.join(a.work, 'heard.json'); out = json.load(open(o)) if os.path.exists(o) else {}; files = [(l, t, f) for l in LINES for t in range(6) if os.path.exists(f := wav(a.work, l['id'], t)) and out.get(f"{l['id']}.{t}", {}).get('text') != l['text']]; m = Qwen3ASRModel.from_pretrained(ASR, dtype=torch.bfloat16, device_map='cuda:0', max_inference_batch_size=48)
     for b in range(0, len(files), 96):
         part = files[b:b + 96]
-        for (l, t, f), r in zip(part, m.transcribe(audio=[f for *_, f in part], language=['English'] * len(part))): x, _ = sf.read(f, dtype='float32'); s, e = span(x); out[f"{l['id']}.{t}"] = dict(heard=r.text, sec=round((e - s) / SR, 2), same=round(difflib.SequenceMatcher(None, plain(l['text']), plain(r.text), autojunk=False).ratio(), 3), clip=int((np.abs(x) > 0.997).sum()))
+        for (l, t, f), r in zip(part, m.transcribe(audio=[f for *_, f in part], language=[TONGUE] * len(part))): x, _ = sf.read(f, dtype='float32'); s, e = span(x); out[f"{l['id']}.{t}"] = dict(text=l['text'], heard=r.text, sec=round((e - s) / SR, 2), same=round(difflib.SequenceMatcher(None, plain(l['text']), plain(r.text), autojunk=False).ratio(), 3), clip=int((np.abs(x) > 0.997).sum()))
     json.dump(out, open(os.path.join(a.work, 'heard.json'), 'w'), indent=0); print(len(files), 'takes heard')
 def master(j):
     import soundfile as sf

@@ -10,7 +10,7 @@ import { MAPS, T, K } from './src/sim/map.js';
 import { createStage, quality } from './src/view/stage.js';
 import { createView } from './src/view/view.js';
 import { loadTextures, TEX } from './src/view/textures.js';
-import { loadHouses, LOOKS } from './src/view/houses.js';
+import { loadFirst, LOOKS } from './src/view/houses.js'; const loadHouses = (l, level, told) => loadFirst(l.map((look) => ({ look, charter: 4 })), level, told);
 const q = new URLSearchParams(location.search), what = q.get('sheet') || 'units', say = document.getElementById('say'), sheet = document.getElementById('sheet'), box = document.getElementById('box');
 window.addEventListener('unhandledrejection', (e) => { say.textContent = 'ERROR ' + (e.reason?.stack || e.reason); }); window.onerror = (m, f, l) => { say.textContent = 'ERROR ' + m + ' ' + f + ':' + l; };
 const W = what === 'lands' ? 600 : 480, H = what === 'lands' ? 390 : what === 'units' ? 440 : 400, NAME = 62; box.style.width = W + 'px'; box.style.height = H + 'px';

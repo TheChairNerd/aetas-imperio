@@ -23,7 +23,7 @@ export function treeOf(realm, last = 8) {
 
 /** opts: { over, pictures, sound, S, seat, realm, tint, before(look): Promise } */
 export function showTree({ over, pictures, sound, S = null, seat = 0, realm, tint = 0, last = 8, before = null, realms = null }) {
-  const P = S?.players[seat]; if (P) { realm = P.realm; tint = seat; last = S.last || 8; } const hue = TEAM[tint % 8];
+  const P = S?.players[seat]; if (P) { realm = P.realm; tint = seat; last = S.last || 8; } const hue = TEAM[tint % 16];
   return over('Tech tree', (shut) => {
     const box = el('div.tree'), foot = el('div.told'), R = REALMS[realm], line = P?.line || lineOf(realm), ageName = (e, c) => inAge(e, c, line), state = (id) => { if (!S) return ''; const w = why(S, seat, id); return !w ? '.now' : w.done ? '.done' : w.busy ? '.busy' : w.never ? '.gone' : ''; };
     const naming = (it, c) => (it.unit ? ageName(UNITS[it.id], c) : BUILDINGS[it.id] ? ageName(BUILDINGS[it.id], c) : it.id === 'lore' ? R.lore.name : TECHS[it.id].name);

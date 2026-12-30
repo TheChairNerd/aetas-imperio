@@ -1,6 +1,7 @@
 """Turns the raw renders of street.py into what the game loads, or into a finished picture to look at.
   python -B tools/art/streetpack.py look <raw npz> <out.jpg> [day|eve|night]
   python -B tools/art/streetpack.py pack <raw folder> <public folder>
+  python -B tools/art/streetpack.py signs <raw folder> <public folder> [es]      only the boards, after a change in signs.py; es: the Spanish ones, beside the others
   python -B tools/art/streetpack.py epochs <raw folder> <public folder> <name ...>      the later streets; adds them to street.json"""
 import sys, os, json
 from math import ceil as math_ceil
@@ -69,16 +70,22 @@ if sys.argv[1] == 'epochs':
             with ThreadPoolExecutor(6) as P: size += sum(P.map(lambda j: save(*j), jobs))
             open(f'{PUB}/street/{name}-{view}.bin', 'wb').write(raw); size += len(raw); e['views'][view] = dict(layers=parts, lamps=seen(info, z)); e['smoke'] = info['smoke']; e['ropes'] = info['ropes']; print(name, view, W, H, len(e['views'][view]['lamps']), 'lamps seen', round(size / 1e6, 2), 'MB', flush=True)
         json.dump(meta, open(path, 'w'), separators=(',', ':'))
-if sys.argv[1] == 'pack':
-    RAW, PUB = sys.argv[2:4]; os.makedirs(PUB + '/street', exist_ok=True); path = f'{PUB}/street/street.json'; old = json.load(open(path)) if os.path.exists(path) else {}; meta = dict(enc={k: v[:2] for k, v in ENC.items()}, views={}, epochs=old.get('epochs', {})); total = 0
-    for view in ('wide', 'tall'): info = json.load(open(f'{RAW}/{view}.json')); meta['views'][view] = {k: info[k] for k in ('fov', 'eye', 'look', 'aspect')}; meta['lane'] = info['lane']
-    # the signs on one sheet
-    z, info = np.load(f'{RAW}/signs.npz'), json.load(open(f'{RAW}/signs.json')); W = 2048; at, x, y, row = {}, 0, 0, 0
+def boards(RAW, PUB, meta, mark=''):
+    """The signs on one sheet."""
+    z, info = np.load(f'{RAW}/signs.npz'), json.load(open(f'{RAW}/signs.json')); W = 2048; at, x, y, row, total = {}, 0, 0, 0, 0
     for k in sorted(info, key=lambda k: -info[k]['px'][1]):
         w, h = info[k]['px']
         if x + w + 4 > W: x, y, row = 0, y + row, 0
         at[k] = (x + 2, y + 2, w, h); x += w + 4; row = max(row, h + 4)
     H = (y + row + 3) // 4 * 4; out = {n: np.zeros((H, W, 4), np.float32) for n in ('sun', 'sky', 'lamp')}
     for k, (x, y, w, h) in at.items(): [out[n].__setitem__(np.s_[y:y + h, x:x + w], z[f'{k}-{n}']) for n in out]
-    for n in out: total += save(enc(out[n][..., :3], n), f'{PUB}/street/signs-{n}.webp', 92)
-    total += save((np.repeat(np.clip(out['sky'][..., 3:4], 0, 1), 3, 2) * 255 + 0.5).astype(np.uint8), f'{PUB}/street/signs-data.webp', 94); meta['signs'] = {k: dict(w=info[k]['w'], h=info[k]['h'], uv=[x / W, y / H, (x + w) / W, (y + h) / H]) for k, (x, y, w, h) in at.items()}; json.dump(meta, open(f'{PUB}/street/street.json', 'w')); print('signs', W, H, 'all files', round(total / 1e6, 1), 'MB')
+    for n in out: total += save(enc(out[n][..., :3], n), f'{PUB}/street/signs{mark}-{n}.webp', 92)
+    total += save((np.repeat(np.clip(out['sky'][..., 3:4], 0, 1), 3, 2) * 255 + 0.5).astype(np.uint8), f'{PUB}/street/signs{mark}-data.webp', 94); plan = {k: dict(w=info[k]['w'], h=info[k]['h'], uv=[x / W, y / H, (x + w) / W, (y + h) / H]) for k, (x, y, w, h) in at.items()}
+    if mark: assert plan == meta['signs'], 'every language needs the same places on the sheet'
+    else: meta['signs'] = plan; json.dump(meta, open(f'{PUB}/street/street.json', 'w'))
+    print('signs', W, H, 'all files', round(total / 1e6, 1), 'MB')
+if sys.argv[1] == 'pack':
+    RAW, PUB = sys.argv[2:4]; os.makedirs(PUB + '/street', exist_ok=True); path = f'{PUB}/street/street.json'; old = json.load(open(path)) if os.path.exists(path) else {}; meta = dict(enc={k: v[:2] for k, v in ENC.items()}, views={}, epochs=old.get('epochs', {}))
+    for view in ('wide', 'tall'): info = json.load(open(f'{RAW}/{view}.json')); meta['views'][view] = {k: info[k] for k in ('fov', 'eye', 'look', 'aspect')}; meta['lane'] = info['lane']
+    boards(RAW, PUB, meta)
+if sys.argv[1] == 'signs': RAW, PUB = sys.argv[2:4]; boards(RAW, PUB, json.load(open(f'{PUB}/street/street.json')), '-' + sys.argv[4] if len(sys.argv) > 4 else '')

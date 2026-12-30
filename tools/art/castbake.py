@@ -15,6 +15,9 @@ def load(path):      # masters made by hand (wardrobe.py) are .blend files, with
         with bpy.data.libraries.load(own) as (a, b_): b_.objects = a.objects
         [sc.collection.objects.link(o) for o in b_.objects]; bpy.context.view_layer.update()
     else: bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]; load.light = None
+    for o in new:      # a machine from yard.py brings its light body along
+        if o.name.split('.')[0].endswith('-light'): load.light = o.data.copy(); bpy.data.objects.remove(o)
     new = [o for o in bpy.data.objects if o not in before]; L = [o for o in new if o.type == 'MESH']; bpy.ops.object.select_all(action='DESELECT')
     for o in L: M = o.matrix_world.copy(); o.parent = None; o.data.transform(M); o.matrix_world.identity(); o.select_set(True)
     bpy.context.view_layer.objects.active = L[0]; len(L) > 1 and bpy.ops.object.join(); o = bpy.context.view_layer.objects.active
@@ -89,6 +92,7 @@ def charts(V, F, own, region, finer):
         m = r == q; l = lab[m][0]; U = uv[m].reshape(-1, 2); G = V[vi[m].ravel()]; T2 = G[:, SIDE[l]] * [FLIP[l], 1]; u, t = U - U.mean(0), T2 - T2.mean(0); H = u.T @ t; X, _, Y = np.linalg.svd(H); d = np.sign(np.linalg.det(X @ Y)); Q = X @ np.diag([1, d]) @ Y; w = u @ Q; p = w.reshape(-1, 3, 2); flat = np.abs(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])).sum() / 2; uv[m] = p * math.sqrt(A[m].sum() / max(flat, 1e-12)) * np.average(finer[m], weights=A[m] + 1e-12) + q % 97
     me.uv_layers[0].data.foreach_set('uv', uv.astype(np.float32).ravel()); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=2.2 / SIZE, margin_method='FRACTION', shape_method='CONCAVE', rotate=True, rotate_method='CARDINAL'); bpy.ops.object.mode_set(mode='OBJECT'); out = np.empty(len(me.loops) * 2, np.float32); me.uv_layers[0].data.foreach_get('uv', out); out = out.reshape(-1, 2); print('  charts', len(np.unique(r)), flush=True); loops = [list(p.loop_indices) for p in me.polygons]; assert all(tuple(me.polygons[i].vertices) == tuple(F[i]) for i in range(0, len(F), 97)); bpy.data.objects.remove(o); bpy.data.meshes.remove(me); return out, loops
 def piece(V, F): k = np.unique(F); at = np.zeros(len(V), int); at[k] = np.arange(len(k)); return mesh(V[k], at[F], 'piece')
+unit_ = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-12)
 def nearest(P, Q):
     """For every point of Q the index of the nearest one in P."""
     from mathutils.kdtree import KDTree
@@ -110,7 +114,7 @@ class Build:
     """What a recipe of host.py works with."""
     def __init__(b, name): b.name, b.parts, b.f = name, [], folk.Fig(name); b.f.budget = {}; b.M = b.S = None; b.team = 'blue'; b.shift_hue = 0; b.drab = 1.0; b.camo = None; b.after = {}
     def solid(b, file, tris, gain=1.0, vox=0.0042, size=1.0, light=None):
-        o = load(f'{SRC}/{file}.glb'); V = co(o.data); lo_ = np.array([(V[:, 0].min() + V[:, 0].max()) / 2, V[:, 1].min(), 0.0]); q = g2b(((V - lo_) * size).astype(np.float32)); o.data.vertices.foreach_set('co', q.ravel()); o.data.update(); sh = dress(o); o.data.polygons.foreach_set('use_smooth', np.ones(len(o.data.polygons), bool)); L = light(o.data) if light else thin_out(o.data, tris, vox); ext = np.ptp(co(o.data), 0).max(); p = Part(o, L, sh, gain, 0.018 * ext); p.exact = os.path.exists(f'{SRC}/{file}.blend'); b.parts.append(p); return p
+        o = load(f'{SRC}/{file}.glb'); own_light = load.light; V = co(o.data); lo_ = np.array([(V[:, 0].min() + V[:, 0].max()) / 2, V[:, 1].min(), 0.0]); q = g2b(((V - lo_) * size).astype(np.float32)); o.data.vertices.foreach_set('co', q.ravel()); o.data.update(); sh = dress(o); own_light or o.data.polygons.foreach_set('use_smooth', np.ones(len(o.data.polygons), bool)); own_light and (own_light.vertices.foreach_set('co', g2b(((co(own_light) - lo_) * size).astype(np.float32)).ravel()), own_light.update()); L = light(o.data) if light else own_light or thin_out(o.data, tris, vox); ext = np.ptp(co(o.data), 0).max(); p = Part(o, L, sh, gain, 0.018 * ext); p.exact, p.made = os.path.exists(f'{SRC}/{file}.blend'), bool(own_light); b.parts.append(p); return p
     def person(b, file, tris=2100, size=1.0, weapon=-1, roles=('arm', 'off'), pose=None, seat=None, girth=1.10, crown=1.13, skirt=0.5, gain=1.0, look=None, tight=True):
         """A dressed figure. pose: {side: (hand goal in body heights from the feet, pole)}; seat: height of the hips when he sits astride."""
         box = {}
@@ -146,7 +150,7 @@ class Build:
         """Moves the person who has just been made."""
         d = np.array(d, float); p = b.parts[-1]; p.G += d; p.J1[:, :3] += d * (p.J1[:, 3:] > 0); p.J2[:, 2:] += d[1:]; b.S.J = [(r, tuple(np.array(q) + d)) if r != 'body' else (r, q) for r, q in b.S.J]; b.M['hand'] = {s: tuple(np.array(h) + d) for s, h in b.M['hand'].items()}
     def beast(b, file, tris=2200, back=0.92, at=(0, 0, 0), tail=True, neck=None, cloth=0.0, gain=1.0, turn=0.0, legs=True, wide=1.0, trunk=False):
-        p = b.solid(file, tris, gain); V = p.V
+        p = b.solid(file, tris, gain); V = p.V; p.coat = file.startswith('z_')      # an animal of its own colour: a bluish coat is no player's colour
         if turn: c, s = math.cos(turn), math.sin(turn); Q = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]); V = V @ Q.T; p.R = np.repeat(Q[None], len(V), 0)
         B = rig.beast(V, neck, trunk=trunk); k = back / B['back']; S = rig.skin_beast(V, B, tail, cloth, trunk); apart(p.lo, V, S, B); mz = (B['zF'] + B['zB']) / 2; mv = lambda q: (np.asarray(q, float) - [0, 0, mz]) * k * [wide, 1, 1] + at; p.G = mv(V); S.J = [(r, tuple(mv(q))) if r != 'body' else (r, q) for r, q in S.J]; p.joints(S, bend=True); b.B, b.bk = B, k; return p
     def thing(b, file, tris=900, long=1.0, axis=2, at=(0, 0, 0), ro=(0, 0, 0), hold=None, joint=None, gain=1.0, vox=0.005, barrel=False):
@@ -195,17 +199,20 @@ for nm in NAMES:
     for key, J in f.J.items():      # gear: built by folk.py straight in its place
         o, sol, thin = fine(J); s = light(key, sol, thin, f.budget.get(key, 260)); lo_ = mesh(*s, 'low'); p = Part(o, lo_, None, 1.0, 0.030); p.J1[:] = [*key[1], host.ROLE[key[0]]]; p.J2[:] = b.after.get(key, (1, 0, 0, 0)); b.parts.append(p)
     # one flat pattern for all
-    V, F, own, n = [], [], [], 0
+    V, F, own, n = [], [], [], 0; hand = any(getattr(p, 'exact', False) for p in b.parts)
+    if hand:
+        for p in b.parts:
+            if any(len(q.vertices) > 3 for q in p.lo.polygons): bm = bmesh.new(); bm.from_mesh(p.lo); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(p.lo); bm.free()
     for i, p in enumerate(b.parts):
         polys = [tuple(q.vertices) for q in p.lo.polygons]; k = np.linalg.norm(np.ptp(p.G, 0)) / max(1e-6, np.linalg.norm(np.ptp(p.V, 0))) * p.gain; W = p.V.copy()
         if i == 0 and b.S is not None: hd = b.S.J1 if hasattr(b.S, 'J1') else None
         V.append(W * k + [i * 9, 0, 0]); F += [tuple(q + n for q in x) for x in polys]; own += [i] * len(polys); n += len(p.V)
-    hand = all(getattr(p, 'exact', False) for p in b.parts) and all(len(q) == 3 for q in F)
     if hand:
         VV, own_ = np.concatenate(V), np.array(own); C = VV[np.array(F)].mean(1); region, finer = np.zeros(len(F), int), np.ones(len(F))
         for i, p in enumerate(b.parts):
             m = own_ == i; k = np.linalg.norm(np.ptp(p.G, 0)) / np.linalg.norm(np.ptp(p.V, 0)) * p.gain; y = C[m, 1] / k / getattr(p, 'H', 1e9)
             if hasattr(p, 'H'): a = np.abs(C[m, 0] - i * 9) / k / p.H; g = np.where((y > 0.842) & (a < 0.09), 1, 0); g = np.where((y > 0.955) & (a < 0.09), 2, g); region[m] = g; finer[m] = np.choose(g, [1.0, 1.75, 1.25]) * np.where(y < 0.012, 0.45, 1.0)
+            elif getattr(p, 'made', False): W3 = VV[np.array(F)[m]]; up_ = unit_(np.cross(W3[:, 1] - W3[:, 0], W3[:, 2] - W3[:, 0]))[:, 1]; region[m] = 3; finer[m] = np.where(up_ < -0.6, 0.35, np.where(up_ > 0.6, 1.15, 1.0))      # nobody sees the underside
             else: region[m] = 3; finer[m] = 1.1
         uv, loops = charts(VV, F, own, region, finer)
     me = mesh(np.concatenate(V), F); o = bpy.data.objects.new('flat', me); sc.collection.objects.link(o); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=0.0, scale_to_bounds=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=2.2 / SIZE, margin_method='FRACTION', shape_method='CONCAVE', rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
@@ -223,7 +230,7 @@ for nm in NAMES:
             if what == 'normal':      # turned along with the limb
                 g = a[..., :3] * 2 - 1; g = np.stack([g[..., 0], g[..., 2], -g[..., 1]], -1); g = np.einsum('yxij,yxj->yxi', p.turned.reshape(SIZE, SIZE, 3, 3), g); g /= np.linalg.norm(g, axis=-1, keepdims=True) + 1e-6; a[..., :3] = np.stack([g[..., 0], -g[..., 2], g[..., 1]], -1) * 0.5 + 0.5
             if what == 'mask' and p.show:
-                q = P['paint'][..., :3]; w = hue_mask(q, b.shift_hue or (22 if b.camo else 0)); w = hue_mask(q, 44) if w[p.cover].mean() < (0.05 if b.drab < 1 or b.camo else 0.004) else w; w = a[..., 0].copy() if getattr(p, 'exact', False) else w; w = w * (b.team is not None); a[..., 0] = w; top = q.max(-1); ref = np.median(top[p.cover & (w > 0.6)]) if (p.cover & (w > 0.6)).sum() > 60 else 0.25; light_ = np.clip(top / ref, 0.25, 2.0)[..., None]; grey = light_ * 0.434 * b.drab
+                q = P['paint'][..., :3]; w = hue_mask(q, b.shift_hue or (22 if b.camo else 0)); w = hue_mask(q, 44) if w[p.cover].mean() < (0.05 if b.drab < 1 or b.camo else 0.004) else w; w = a[..., 0].copy() if getattr(p, 'exact', False) else w; w = w * (b.team is not None and not getattr(p, 'coat', False)); a[..., 0] = w; top = q.max(-1); ref = np.median(top[p.cover & (w > 0.6)]) if (p.cover & (w > 0.6)).sum() > 60 else 0.25; light_ = np.clip(top / ref, 0.25, 2.0)[..., None]; grey = light_ * 0.434 * b.drab
                 if b.camo and p.spot is not None and b.camo[2] == 0:      # canvas: wings go by their shape, the rest by any trace of blue, and the shade the picture model invented is flattened
                     x = np.abs(p.spot[..., 0]); far = np.percentile(x[p.cover], 99); wood = q[..., 0] > q[..., 2] * 1.35 + 0.004; w = np.where(~wood & ((x > far * 0.16) | (q[..., 2] > q[..., 0] * 1.06)), 1.0, w); foot = p.spot[..., 1]; w = np.where(foot < np.percentile(foot[p.cover], 1) + 0.20 * np.ptp(np.percentile(foot[p.cover], [1, 99])), q[..., 2] > np.maximum(q[..., 0], 0.01) * 1.5, w); light_ = 0.72 + 0.28 * np.clip(light_, 0.25, 1.4) ** 0.6; grey = light_ * 0.434 * b.drab
                 if b.camo and p.spot is not None: c, much, fine_ = b.camo; k = (patches(p.spot, fine_) < much)[..., None].astype(np.float32); grey = grey * (1 - k) + light_ * np.array(c) * k; a[..., 0] = w * (1 - k[..., 0])

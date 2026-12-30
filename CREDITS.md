@@ -18,5 +18,7 @@ sound or melody was taken from another game.
 | Music | Written in `src/audio/score.js`, played by instruments calculated in `tools/audio/instruments.py` | Our own |
 | Sound effects | Calculated in `tools/audio/instruments.py` | Our own |
 | Voices | Original lines (`tools/audio/people.py`, `people_later.py`) spoken by the preset voices of Qwen3-TTS. No real person's voice was copied | Apache 2.0 (the model) |
-| Lettering | Alegreya, Alegreya Sans, IM Fell English SC | SIL Open Font License 1.1 |
+| Walls of the cliffs | Photographs made from our own words with Qwen-Image-Edit (`tools/art/crags`) | Our own; the model is Apache 2.0 |
+| Frames of the interface | Built and photographed in Blender by `tools/art/frames.py` | Our own |
+| Lettering | Alegreya, Alegreya Sans, IM Fell English SC, IBM Plex Sans, IBM Plex Mono | SIL Open Font License 1.1 |
 | three.js, ws | npm | MIT |

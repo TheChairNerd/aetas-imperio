@@ -2,26 +2,27 @@
 // shoulders, elbows, hips and knees move on the graphics card. One draw a kind.
 import { at } from '../files.js';
 import * as THREE from 'three/webgpu';
-import { TEX, people } from './textures.js';
-import { Fn, If, attribute, texture, varyingProperty, positionLocal, transformNormalToView, vec3, vec2, float, mix, step, sin, cos, abs, max, min, fract, sign, smoothstep, exp, uv, cross, varying } from 'three/tsl';
+import { TEX, people, exactly } from './textures.js';
+import { Fn, If, attribute, texture, varyingProperty, positionLocal, positionWorld, transformNormalToView, vec3, vec2, float, mix, step, sin, cos, abs, max, min, fract, sign, smoothstep, exp, uv, cross, varying } from 'three/tsl';
 
 export const POSE = { idle: 0, walk: 1, hit: 2, shoot: 3, work: 4, die: 5, lie: 6 }, TEAM_PAINT = 2.35;
-const SHOOTS = new Set(['fowler', 'horsebow', 'gunner', 'skirmisher', 'mangonel', 'bombard', 'gunship', 'galley', 'boltcart', 'stonecaster', 'own_vessany', 'own_quenlow', 'own_oyuun', 'own_tirrash', 'own_ombari', 'trooper', 'grenadier', 'marksman', 'fieldgun', 'carrier', 'flyer', 'ironclad', 'tank', 'rover', 'charger.1', 'charger.2', 'charger.3', 'raider.1', 'raider.2', 'raider.3']);
+const SHOOTS = new Set(['fowler', 'horsebow', 'gunner', 'skirmisher', 'mangonel', 'bombard', 'gunship', 'galley', 'boltcart', 'stonecaster', 'own_vessany', 'own_quenlow', 'own_oyuun', 'own_tirrash', 'own_ombari', 'trooper', 'grenadier', 'marksman', 'fieldgun', 'carrier', 'flyer', 'bomber', 'ironclad', 'submarine', 'tank', 'rover', 'charger.1', 'charger.2', 'charger.3', 'raider.1', 'raider.2', 'raider.3']);
 export const shoots = (type, tier = 0) => SHOOTS.has(type) || (tier > 0 && SHOOTS.has(`${type}.${tier}`));
 /** Who stands in for a figure that is not there. */
-const STAND = { skirmisher: 'fowler', horsebow: 'fowler', gunner: 'fowler', camel: 'outrider', tusker: 'ironrider', mangonel: 'stonecaster', bombard: 'boltcart', petard: 'settler', friar: 'settler', regent: 'hewer', trader: 'firewagon', trooper: 'gunner', grenadier: 'gunner', marksman: 'gunner', raider: 'outrider', charger: 'ironrider', tank: 'bombard', rover: 'outrider', fieldgun: 'bombard', carrier: 'bombard', ironclad: 'gunship', flyer: 'boltcart', wolf: 'boar' };
+const STAND = { skirmisher: 'fowler', horsebow: 'fowler', gunner: 'fowler', camel: 'outrider', tusker: 'ironrider', mangonel: 'stonecaster', bombard: 'boltcart', petard: 'settler', friar: 'settler', regent: 'hewer', trader: 'firewagon', trooper: 'gunner', grenadier: 'gunner', marksman: 'gunner', raider: 'outrider', charger: 'ironrider', tank: 'bombard', rover: 'outrider', fieldgun: 'bombard', carrier: 'bombard', ironclad: 'gunship', submarine: 'ironclad', flyer: 'boltcart', bomber: 'flyer', wolf: 'boar' };
 
-/** The bodies from tools/art/folkpack.py: corners, where they lie on the picture, the joints each hangs on and how much it follows them. */
+/** The bodies from tools/art/folkpack.py: corners, where they lie on the picture, the joints each hangs on and how much it follows them. One file a sheet: those of later ages come with their pictures. */
+const raws = {}, bodies = (sheet) => fetch(at(`models/${sheet}.bin`)).then((r) => { if (!r.ok) throw new Error('Missing figures ' + sheet); return r.arrayBuffer(); }).then((b) => { raws[sheet] = b; });
 export async function loadFigures() {
-  const [map, raw] = await Promise.all([fetch(at('models/folk.json')).then((r) => r.json()), fetch(at('models/folk.bin')).then((r) => { if (!r.ok) throw new Error('Missing figures'); return r.arrayBuffer(); })]), out = {};
+  const [map] = await Promise.all([fetch(at('models/folk.json')).then((r) => r.json()), bodies('folk')]), out = {};
   for (const [name, f] of Object.entries(map.figures)) out[name] = { ...f, body: null, get() {
-    if (f.body) return f.body; const n = f.corners; let q = f.at; const take = (T, k) => { const a = new T(raw, q, k); q += (k * T.BYTES_PER_ELEMENT + 3) & ~3; return a; }, p = take(Int16Array, n * 3), nn = take(Int8Array, n * 3), u = take(Uint16Array, n * 2), j = take(Uint8Array, n), w1 = take(Uint8Array, n), w2 = take(Int8Array, n), T = take(Uint16Array, f.triangles * 3), P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), J = new Float32Array(n * 4), K = new Float32Array(n * 4);
+    if (f.body) return f.body; const n = f.corners, raw = raws[f.sheet]; let q = f.at; const take = (T, k) => { const a = new T(raw, q, k); q += (k * T.BYTES_PER_ELEMENT + 3) & ~3; return a; }, p = take(Int16Array, n * 3), nn = take(Int8Array, n * 3), u = take(Uint16Array, n * 2), j = take(Uint8Array, n), w1 = take(Uint8Array, n), w2 = take(Int8Array, n), T = take(Uint16Array, f.triangles * 3), P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), J = new Float32Array(n * 4), K = new Float32Array(n * 4);
     for (let i = 0; i < n * 3; i++) { P[i] = p[i] / 32767 * f.size; N[i] = nn[i] / 127; } for (let i = 0; i < n * 2; i++) UV[i] = u[i] / 65535; for (let i = 0; i < n; i++) { const [role, x, y, z, a, b, c, d] = f.joints[j[i]]; J.set([x, y, z, role], i * 4); K.set(role === 16 || role === 17 ? [a, b, c, d] : [w1[i] / 255, w2[i] / 127, c, d], i * 4); }
     return (f.body = { position: new THREE.BufferAttribute(P, 3), normal: new THREE.BufferAttribute(N, 3), uv: new THREE.BufferAttribute(UV, 2), aJoint: new THREE.BufferAttribute(J, 4), aBend: new THREE.BufferAttribute(K, 4), index: new THREE.BufferAttribute(new Uint16Array(T), 1) });
   } }; return out;
 }
 // the sheets of the later ages come when somebody first needs them
-const coming = new Map(); function sheetReady(name) { if (TEX[name]) return true; if (!coming.has(name)) coming.set(name, people(name, name.startsWith('fleet') ? TEX.big || 512 : TEX.cell || 512, name.startsWith('fleet') ? 1 : 4).then((t) => { TEX[name] = t; }, () => coming.delete(name))); return false; }
+const coming = new Map(); function sheetReady(name) { if (TEX[name] && raws[name]) return true; if (!coming.has(name)) coming.set(name, Promise.all([people(name, name.startsWith('fleet') ? TEX.big || 512 : TEX.cell || 512, name.startsWith('fleet') ? 1 : 4), bodies(name)]).then(([t]) => { TEX[name] = t; }, () => { setTimeout(() => coming.delete(name), 4000); /* once more in a while */ })); return false; }
 
 export function createTroops(scene, CX, bases) {
   const { U, shade } = CX, pools = new Map(), vX = varyingProperty('vec3', 'vTroopX'), vY = varyingProperty('vec3', 'vTroopY');
@@ -61,21 +62,25 @@ export function createTroops(scene, CX, bases) {
       const c = cos(P.w), s = sin(P.w), yaw = (v) => vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); vX.assign(yaw(ex)); vY.assign(yaw(ey)); return yaw(p).mul(0.88).add(P.xyz);
     })();
     // rgb = paint with the shade of its hollows, a = how much of it is the player's colour; rgb = where the spot faces, a = metal, or glow at the very top
-    const layer = varying(paint.w).add(0.5).toInt(), skin = texture(FOLK, uv()).depth(layer), way = texture(WAY, uv()).depth(layer), n = way.xyz.mul(2).sub(1), N = vX.mul(n.x).add(vY.mul(n.y)).add(cross(vX, vY).mul(n.z)).normalize(), metal = smoothstep(0.1, 0.4, way.a), glow = smoothstep(0.75, 0.95, way.a);
-    const cloth = skin.rgb.mul(varying(paint.xyz)).mul(TEAM_PAINT), painted = mix(skin.rgb, cloth, skin.a).mul(mix(float(1.24), float(0.95), metal)).mul(glow.mul(0.7).oneMinus());
+    const layer = varying(paint.w).add(0.5).toInt(), skin = texture(FOLK, uv()).depth(layer), way = exactly(WAY, uv(), layer).toVar(), n = way.xyz.mul(2).sub(1), N = vX.mul(n.x).add(vY.mul(n.y)).add(cross(vX, vY).mul(n.z)).normalize(), metal = smoothstep(0.1, 0.4, way.a), glow = smoothstep(0.75, 0.95, way.a);
+    // No two animals wear the same coat: some darker, some greyer; backs are dark, bellies pale.
+    const own = varying(fract(A.z.mul(17.31))), own2 = varying(fract(A.z.mul(41.7))), bright = skin.rgb.dot(vec3(0.3, 0.59, 0.11)), fur = beast ? mix(vec3(bright).mul(mix(vec3(1.22, 1.0, 0.74), vec3(1.10, 1.0, 0.88), own2)), skin.rgb, 0.38).mul(own.mul(0.42).add(0.76)).mul(mix(vec3(1.30, 1.26, 1.18), vec3(0.92), smoothstep(-0.55, 0.35, N.y))) : skin.rgb;
+    const cloth = skin.rgb.mul(varying(paint.xyz)).mul(TEAM_PAINT), painted = mix(fur, cloth, skin.a).mul(mix(float(1.24), float(0.95), metal)).mul(glow.mul(0.7).oneMinus());
     mat.normalNode = transformNormalToView(N).normalize(); mat.colorNode = shade(mix(painted, vec3(0.75, 0.8, 0.86), U.snow.mul(smoothstep(0.62, 0.97, N.y)).mul(0.35))); mat.emissiveNode = shade(skin.rgb.mul(vec3(1.5, 0.75, 0.25))).mul(glow).add(shade(painted).mul(0.10)); mat.roughnessNode = mix(float(0.88), float(0.34), metal); mat.metalnessNode = metal.mul(0.35); return mat;
   }
   const mats = new Map(), dress = (kind, sheet) => { const k = kind + sheet; if (!mats.has(k)) mats.set(k, material(kind, TEX[sheet])); return mats.get(k); };
+  /** What is under water and seen all the same, by its own side or by those who hear it: pale and blue, with the water before it. */
+  const drowned = (kind, sheet) => { const k = kind + sheet + '~'; if (!mats.has(k)) { const m = material(kind, TEX[sheet]), d = smoothstep(0.02, -0.55, positionWorld.y.add(0.2)); m.transparent = true; m.opacityNode = mix(float(0.95), float(0.46), d); m.colorNode = mix(m.colorNode, vec3(0.05, 0.24, 0.34), d.mul(0.62)); m.emissiveNode = m.emissiveNode.mul(d.oneMinus()).add(vec3(0.004, 0.030, 0.045).mul(d)); mats.set(k, m); } return mats.get(k); };
   /** The figure for a name such as hewer.2 or settler.6f: itself, else the next one below it, else the kind it comes from. */
   function find(type) {
-    const F = TEX.figures, [k, v = ''] = type.split('.'), f = v.endsWith('f') ? 'f' : ''; let late = false; const ok = (n) => { if (!F[n]) return false; if (sheetReady(F[n].sheet)) return true; late = true; return false; }; let n = parseInt(v, 10) || 0; const n0 = n; let r = v && !n && v !== 'f' && ok(type) ? type : null;
+    if (!TEX.figures || !TEX.folk) return { name: null, late: true }; /* the street of the menus stands before its people have come */ const F = TEX.figures, [k, v = ''] = type.split('.'), f = v.endsWith('f') ? 'f' : ''; let late = false; const ok = (n) => { if (!F[n]) return false; if (sheetReady(F[n].sheet)) return true; late = true; return false; }; let n = parseInt(v, 10) || 0; const n0 = n; let r = v && !n && v !== 'f' && ok(type) ? type : null;
     for (; n > 0 && !r; n--) if (ok(`${k}.${n}${f}`)) r = `${k}.${n}${f}`; r ||= f && ok(k + '.f') ? k + '.f' : ok(k) ? k : null; if (!r && !bases[k]) for (let up = n0 + 1; up < 5 && !r; up++) if (ok(`${k}.${up}`)) r = `${k}.${up}`; r ||= bases[k] ? find(bases[k]).name : STAND[k] ? find(STAND[k]).name : null; return { name: r, late };
   }
   function pool(type) {
-    let p = pools.get(type); if (p && !(p.late && performance.now() - p.asked > 400)) return p; const { name, late } = find(type); if (p) { p.asked = performance.now(); if (p.name === name) { p.late = late; return p; } scene.remove(p.mesh); p.mesh.geometry?.dispose(); }
+    let p = pools.get(type); if (p && !(p.late && performance.now() - p.asked > 400)) return p; const deep = type.endsWith('~'), { name, late } = find(deep ? type.slice(0, -1) : type); if (p) { p.asked = performance.now(); if (p.name === name) { p.late = late; return p; } scene.remove(p.mesh); p.mesh.geometry?.dispose(); }
     if (!name) { pools.set(type, p = { g: {}, n: 0, max: 0, mesh: {}, name, late, asked: performance.now() }); return p; } const f = TEX.figures[name], body = f.get(), g = new THREE.InstancedBufferGeometry(), max = 420; for (const k of ['position', 'normal', 'uv', 'aJoint', 'aBend']) g.setAttribute(k, body[k]); g.setIndex(body.index);
     const pos = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), anim = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), color = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); for (const a of [pos, anim, color]) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iPos', pos); g.setAttribute('iAnim', anim); g.setAttribute('iColor', color); g.instanceCount = 0;
-    const mesh = new THREE.Mesh(g, dress(f.kind, f.sheet)); mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); p = { g, pos, anim, color, max, n: 0, mesh, layer: f.layer, name, late, asked: performance.now() }; pools.set(type, p); return p;
+    const mesh = new THREE.Mesh(g, (deep ? drowned : dress)(f.kind, f.sheet)); mesh.frustumCulled = false; mesh.castShadow = !deep; mesh.renderOrder = deep ? 2 : 0; mesh.receiveShadow = true; if (String(f.sheet || '').startsWith('fleet') && !deep) mesh.layers.enable(1); /* ships are seen in the water */ scene.add(mesh); p = { g, pos, anim, color, max, n: 0, mesh, layer: f.layer, name, late, asked: performance.now() }; pools.set(type, p); return p;
   }
   return {
     /** Waits until the sheet of a figure has come in; for pictures of it. */
@@ -83,7 +88,7 @@ export function createTroops(scene, CX, bases) {
     figure: (type) => TEX.figures[find(type).name] || TEX.figures[find('settler').name],
     begin() { for (const p of pools.values()) p.n = 0; },
     add(type, x, y, z, yaw, state, start, phase, speed, c) { const p = pool(type), i = p.n; if (i >= p.max) return; p.pos.setXYZW(i, x, y, z, yaw); p.anim.setXYZW(i, state, start, phase, speed); p.color.setXYZW(i, c.r, c.g, c.b, p.layer); p.n++; },
-    end() { for (const p of pools.values()) { p.g.instanceCount = p.n; p.mesh.visible = p.n > 0; if (p.n) p.pos.needsUpdate = p.anim.needsUpdate = p.color.needsUpdate = true; } },
+    end() { for (const p of pools.values()) { p.g.instanceCount = p.n; p.mesh.visible = p.n > 0; if (p.n) for (const a of [p.pos, p.anim, p.color]) { a.clearUpdateRanges(); a.addUpdateRange(0, p.n * 4); /* only those who are there */ a.needsUpdate = true; } } },
   };
 }
 /** The name of the figure for a unit: what it has been improved to, the age its people live in, man or woman. */

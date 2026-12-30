@@ -1,0 +1,112 @@
+# Names, keys, and words for the machine
+Aetas Imperio
+Aetas
+Missing picture
+radial-gradient(ellipse at 50% 85%, #a9c46a 8%, #6f8f3f 45%, #41592a 78%)
+radial-gradient(circle at 30% 40%, #b0a898 14%, #0000 15%), radial-gradient(circle at 66% 62%, #a29a8a 17%, #0000 18%), radial-gradient(circle at 70% 22%, #b9b1a1 11%, #0000 12%), #3f7d84
+Escape
+defcon match
+riot
+low
+Tab
+Alt
+BracketLeft
+BracketRight
+Arrow
+ArrowLeft
+ArrowRight
+ArrowUp
+ArrowDown
+Hroald
+settler settler hewer regent sheep deer boar relic
+hewer warden fowler skirmisher outrider firewagon trader
+hewer warden fowler friar petard horsebow ironrider camel tusker boltcart breaker mangonel
+own_aldermark own_korrund own_vessany own_hallin own_ombari own_quenlow own_jorvane own_sarevo own_lindrel own_oyuun own_tirrash own_meshet
+hewer warden outrider ironrider gunner bombard stonecaster
+settler settler trooper grenadier marksman friar raider charger fieldgun
+settler settler trooper grenadier marksman friar rover tank carrier fieldgun trader flyer
+hall keep beacon college market
+workyard abbey yard butts stable forge
+cottage cottage2 cottage3 granary sawpit delving field outpost tower guntower
+plant airfield lab
+hall cottage market rail abbey keep college beacon
+granary field sawpit delving harbour fishtrap
+outpost tower guntower wall gate palisade
+yard butts stable forge workyard airfield missiles silo
+steel oil chips plant lab
+silo missiles airfield
+oil lab steel plant chips
+market college hall keep beacon market2
+abbey stable yard butts forge workyard
+guntower tower outpost cottage2 cottage cottage3 granary sawpit delving field
+picket palisade
+gate wall
+own
+finger
+{}deg
+English
+Español
+Start LAN party
+AbortError
+vox
+NotAllowedError
+NotFoundError
+# Pieces that are put together with something else before anybody sees them
+on
+Next
+For
+Brush
+Throw away
+On to the
+Formation:
+Launch the
+Siren for {} seconds, then it comes down.{}
+To
+Not enough
+and
+from {} tiles
+{} {}:
+{} gold a second
+{} {} left here
+More than
+of
+Move the
+over
+{} {} is on its way.
+Your
+{} {} reached the {}
+{} {} raised a Wonder.
+One year, and {}
+you win
+it is over:
+tear it down!
+{} {} launched a missile!
+{} Wonder:
+Our
+Their
+{} relics:
+from the
+Every people has one special unit.
+Each has an elite upgrade in the
+{} computer {}
+Load the page again to see {}.
+matches are
+match is
+{} won:
+have
+has
+Needs:
+an
+First build {}
+one more
+{}
+{} {} played with another version
+going
+mine
+settler settler trooper grenadier marksman friar rover tank carrier fieldgun trader flyer bomber
+{} {} begun a countdown: ten seconds to stop it!
+{} {} cancelled the launch
+{} {} launched six small nukes!
+{} small nukes are on their way. Get out of the red circles.
+It reaches {} tiles. First {} seconds of countdown, which everybody hears: until then you can cancel it, and whoever tears down the base has stopped it. Then {} seconds of siren.{}
+final

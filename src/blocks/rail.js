@@ -5,10 +5,10 @@ const UP = { 5: 0.14, 6: 0.14, 7: 0.15, 8: 0.5 };
 
 export function track(k, o, L = 1) {
   if (o.a === 8) { // a beam on legs that carries by magnets
-    for (let x = -L / 2 + 0.5; x < L / 2; x += 1) { k.taper('#7f8b94', x, 0, 0, 0.34, 0.24, 0.5, 0.2, 0.3); } k.box('#aab4ba', 0, 0.22, 0, L, 0.12, 0.42); k.box('#525c65', 0, 0.34, 0, L, 0.05, 0.6); for (const s of [-1, 1]) { k.box('#e8eef0/*', 0, 0.39, s * 0.2, L, 0.015, 0.05); k.box('#e8eef0/*', 0, 0.345, s * 0.301, L, 0.03, 0.012); } return;
+    for (let x = o.bare ? 0 : -L / 2 + 0.5; x < L / 2; x += 1) { k.taper('#7f8b94', x, o.bank ? -0.42 : 0, 0, o.bank ? 0.3 : 0.34, o.bank ? 0.66 : 0.24, 0.5, 0.2, 0.3); } k.box('#aab4ba', 0, 0.22, 0, L, 0.12, 0.42); k.box('#525c65', 0, 0.34, 0, L, 0.05, 0.6); for (const s of [-1, 1]) { k.box('#e8eef0/*', 0, 0.39, s * 0.2, L, 0.015, 0.05); k.box('#e8eef0/*', 0, 0.345, s * 0.301, L, 0.03, 0.012); } return;
   }
-  const late = o.a === 7; k.taper(late ? '#b9b7b0' : '#8d8577', 0, 0, 0, L, 0.06, 0.94, L, 0.76); const n = Math.round(L / 0.2); for (let i = 0; i < n; i++) k.box(late ? '#d3d1ca' : '#6b4a2c/w', -L / 2 + (i + 0.5) * L / n, 0.05, 0, 0.09, 0.045, 0.62); for (const s of [-1, 1]) { k.box(IRON, 0, 0.09, s * 0.19, L, 0.05, 0.035); k.box('#c9ced2', 0, 0.14, s * 0.19, L, 0.006, 0.026); }
-  if (late) { for (let x = -L / 2 + 0.5; x < L / 2; x += 3) { k.cyl('#9aa3a8', x, 0, -0.52, 0.028, 1.42, 0.022, 6); k.beam('#9aa3a8', [x, 1.36, -0.52], [x, 1.3, 0.04], 0.014); k.beam('#9aa3a8', [x, 1.12, -0.52], [x, 1.3, 0.0], 0.01); } k.box('#3a3f44', 0, 1.27, 0, L, 0.012, 0.012); k.box('#3a3f44', 0, 1.36, 0, L, 0.008, 0.008); }
+  const late = o.a === 7; if (o.bank) k.taper('#6f6350', 0, -0.42, 0, L, 0.42, 1.7, L, 0.94); k.taper(late ? '#b9b7b0' : '#8d8577', 0, 0, 0, L, 0.06, 0.94, L, 0.76); const n = Math.round(L / 0.2); for (let i = 0; i < n; i++) k.box(late ? '#d3d1ca' : '#6b4a2c/w', -L / 2 + (i + 0.5) * L / n, 0.05, 0, 0.09, 0.045, 0.62); for (const s of [-1, 1]) { k.box(IRON, 0, 0.09, s * 0.19, L, 0.05, 0.035); k.box('#c9ced2', 0, 0.14, s * 0.19, L, 0.006, 0.026); }
+  if (late && !o.bare) { for (let x = -L / 2 + 0.5; x < L / 2; x += 3) { k.cyl('#9aa3a8', x, 0, -0.52, 0.028, 1.42, 0.022, 6); k.beam('#9aa3a8', [x, 1.36, -0.52], [x, 1.3, 0.04], 0.014); k.beam('#9aa3a8', [x, 1.12, -0.52], [x, 1.3, 0.0], 0.01); } k.box('#3a3f44', 0, 1.27, 0, L, 0.012, 0.012); k.box('#3a3f44', 0, 1.36, 0, L, 0.008, 0.008); }
 }
 
 /** A body along x with rounded edges: stations = [[x, width, floor, roof], …] from the back to the front. */
@@ -50,5 +50,14 @@ export function station(k, o) {
   for (const x of [-0.65, 0.65]) { k.box('#7a5030/w', x, h + 0.12, z - 0.12, 0.42, 0.025, 0.13); for (const s of [-1, 1]) k.box(DARK, x + s * 0.17, h, z - 0.12, 0.025, 0.12, 0.1); } for (const [x, c] of [[-0.35, '#8a4a5a'], [0.95, '#4f6a86'], [1.35, '#6d6a4a']]) { k.taper(c, x, h, z + 0.08, 0.13, 0.3, 0.1, 0.09, 0.07); k.ball('#d9a77c', x, h + 0.35, z + 0.08, 0.045, 7); } k.box('#8a5f3a/w', -1.35, h, z + 0.02, 0.24, 0.22, 0.22); k.box('#a57c48/w', -1.12, h, z + 0.06, 0.16, 0.16, 0.16);
 }
 
-/** v: 0 = five tiles of track with a train on them, 1 = one tile of track, 2 = the train, 3 = the station. */
-export function rail(k, o) { const v = o.v || 0; if (v === 3) return station(k, o); if (v !== 2) track(k, o, v ? 1 : 5); if (v !== 1) train(k, o); }
+/** One mast of the wire overhead, and the wire over one piece of track. */
+function wire(k, L, mast) { const c = '#9aa3a8'; if (mast) { k.cyl(c, 0, -0.1, -0.52, 0.028, 1.52, 0.022, 6); k.beam(c, [0, 1.36, -0.52], [0, 1.3, 0.04], 0.014); k.beam(c, [0, 1.12, -0.52], [0, 1.3, 0], 0.01); } else { k.box('#3a3f44', 0, 1.27, 0, L, 0.012, 0.012); k.box('#3a3f44', 0, 1.36, 0, L, 0.008, 0.008); } }
+/** How long a piece is of which the game lays its track: it is bent to follow the way (src/view/rails.js). */
+export const PIECE = 0.6;
+/** v: 0 = five tiles of track with a train on them, 1 = one tile of track, 2 = the train, 3 = the station, 5 = a piece to be bent, on its bank, 6 = a mast. */
+export function rail(k, o) { const v = o.v || 0; if (v === 3) return station(k, o); if (v === 5) { track(k, { ...o, bank: true, bare: true }, PIECE); if (o.a === 7) wire(k, PIECE); return; } if (v === 6) return wire(k, 0, true); if (v !== 2) track(k, o, v ? 1 : 5); if (v !== 1) train(k, o); }
+/** The same over a river: girders on piers in the water. v: 4 = its piers alone, which stand upright on the bed, 5 = a piece to be bent. */
+export function bridge(k, o) { const v = o.v || 0, L = v ? PIECE : 5, late = o.a > 6; if (v !== 4) track(k, { ...o, bare: v > 0 }, L); if (v === 5 && o.a === 7) wire(k, L); const steel = ['#6f3a2c', '#5b6a63', '#c4c6c2', '#8d99a2'][o.a - 5];
+  if (v !== 4) for (const s of [-1, 1]) { k.box(steel, 0, -0.16, s * 0.47, L, 0.16, 0.05); if (!late) { k.box(steel, 0, 0.30, s * 0.5, L, 0.035, 0.035); const n = v ? 2 : Math.round(L * 2); for (let i = 0; i < n; i++) { const a = -L / 2 + i * L / n, b = a + L / n, up = i % 2 ? [0.31, 0.0] : [0.0, 0.31]; k.beam(steel, [a, up[0], s * 0.5], [b, up[1], s * 0.5], 0.014); } } }
+  if (v === 5) return; for (let x = v ? 0 : -2; x <= (v ? 0 : 2); x += 2) { const y = v ? -2.2 : -1.5, h = -0.14 - y; if (late) { k.cyl('#b9b7b0', x, y, 0, 0.15, h, 0.13, 10); k.box('#c9c7c0', x, -0.24, 0, 0.3, 0.09, 1.0); } else { k.taper('#8b8577/s', x, y, 0, 0.42, h, 0.98, 0.28, 0.8); k.box('#a29b8a/s', x, -0.2, 0, 0.36, 0.06, 0.94); } } if (!v) train(k, o);
+}

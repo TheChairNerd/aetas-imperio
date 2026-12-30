@@ -63,7 +63,7 @@ export function deal(S, P, c) {
       if (!c.yes) { S.offers = S.offers.filter((q) => q !== o); if (!own) tell('refused', o, o.n); return true; }
       const l = { ...o, from: o.from < 0 ? P.id : o.from, to: o.to < 0 ? P.id : o.to }, A = S.players[l.from], B = S.players[l.to]; if (S.loans.filter((q) => q.to === B.id).length >= LOAN.most) return false;
       if (A.res[3] < o.n) { if (A === P) return false; S.offers = S.offers.filter((q) => q !== o); tell('void', l, o.n); return false; }
-      S.offers = S.offers.filter((q) => q !== o); A.res[3] -= o.n; B.res[3] += o.n; S.loans.push({ id: o.id, by: o.by, from: A.id, to: B.id, owed: o.n, rate: o.rate, left: o.terms, next: S.tick + SEASON(S), late: 0 }); S.rates.push(o.rate); if (S.rates.length > 5) S.rates.shift(); tell('signed', l, o.n); return true;
+      S.offers = S.offers.filter((q) => q !== o); A.res[3] -= o.n; B.res[3] += o.n; S.loans.push({ id: o.id, by: o.by, from: A.id, to: B.id, n: o.n, owed: o.n, rate: o.rate, left: o.terms, next: S.tick + SEASON(S), late: 0 }); S.rates.push(o.rate); if (S.rates.length > 5) S.rates.shift(); tell('signed', l, o.n); return true;
     }
     case 'repay': { const l = S.loans.find((q) => q.id === c.id && q.to === P.id), n = l && l.owed + interestOf(l); if (!l || P.res[3] < n) return false; P.res[3] -= n; S.players[l.from].res[3] += n; S.loans = S.loans.filter((q) => q !== l); if (P.late) P.late = Math.max(0, P.late - Math.max(1, l.late)); tell('settled', l, n); return true; } // the interest of the running season is still owed
     default: return false;

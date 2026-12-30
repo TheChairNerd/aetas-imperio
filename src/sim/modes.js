@@ -2,7 +2,7 @@
 import { TPS } from './data.js';
 import { MAPS, SIZES } from './map.js';
 export const MODES = {
-  conquest: { name: 'Conquest', note: 'The last side standing wins. So does a Wonder that stands for a year, or every relic under one roof for two.', seasons: [90, 90, 90, 90] },
+  conquest: { name: 'Conquest', note: 'Take every Town Center: whoever loses the last one has two minutes to raise another. A Wonder that stands for a year wins too, or every relic under one roof for two.', seasons: [90, 90, 90, 90] },
   longfire: { name: 'The Long Fire', note: 'A fire burns in the middle of the land. Hold it alone for four minutes in all.', seasons: [90, 90, 90, 90], hold: 240 },
   greatwinter: { name: 'Great Winter', note: 'Short summers and long, harsh winters: rivers freeze, farms rest, and troops far from a fire suffer.', seasons: [70, 70, 80, 190], harsh: true },
   firstthaw: { name: 'Truce till the Thaw', note: 'Nobody can be harmed before the first thaw. Build in peace, then settle it.', seasons: [90, 90, 90, 90], truce: true, harsh: true },

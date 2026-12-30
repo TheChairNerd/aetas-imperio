@@ -2,7 +2,7 @@
 import { later } from './later.js';
 export const TPS = 20, SEASON = 90 * TPS, MAX_POP = 150, WARN = 10 * TPS;
 export const RES = ['food', 'wood', 'stone', 'gold'];
-export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'], WARMTH = ['Spring', 'Summer', 'Late summer', 'Cool season'];      // the second: where there is no winter
 export const FIELD_YIELD = [0.9, 1.25, 1.05, 0.25];      // only where the winter is harsh; elsewhere a farm gives the same all year
 export const START = [220, 220, 200, 100];
 
@@ -60,6 +60,15 @@ export const UNITS = {
   fireboat: U('Fire Galley', 'burner', 2, 108, 4, 0.5, 1.4, 1.85, 0, 5, [0, 75, 0, 45], 32, { sea: true, radius: 0.6, names: ['Fire Galley', 'Fire Ship', 'Fast Fire Ship'] }),
   demoship: U('Demolition Raft', 'burster', 2, 50, 48, 1, 0, 1.8, 0, 3, [0, 70, 0, 50], 30, { sea: true, radius: 0.6, burst: 1.7, names: ['Demolition Raft', 'Demolition Ship', 'Heavy Demolition Ship'] }),
   gunship: U('Cannon Galleon', 'cannon', 4, 140, 40, 7.5, 12, 1.3, 0, 7, [0, 200, 0, 150], 48, { sea: true, radius: 0.75, splash: 0.6, min: 3, sight: 12, tech: 'powder' }),
+  // The people a campaign is about (src/campaign). Nobody can train them; they recover by themselves when they are left in peace.
+  alfred: U('King Alfred', 'foot', 1, 230, 12, 1.7, 0, 1.3, 2, 3, [0, 0, 0, 0], 1, { hero: true, sight: 9, radius: 0.3 }),
+  guthrum: U('Guthrum', 'foot', 1, 300, 13, 1.8, 0, 1.25, 2, 3, [0, 0, 0, 0], 1, { hero: true, base: 'regent', sight: 8, radius: 0.32 }),
+  lezo: U('Blas de Lezo', 'gun', 1, 240, 24, 2.6, 5.5, 0.95, 2, 3, [0, 0, 0, 0], 1, { hero: true, sight: 10 }),
+  dunant: U('Henry Dunant', 'friar', 1, 160, 0, 1, 0, 1.35, 1, 2, [0, 0, 0, 0], 1, { hero: true, sight: 9, preach: 0, mend: 5 }),
+  albert: U('King Albert', 'rifle', 1, 260, 18, 2.2, 6, 1.25, 1, 3, [0, 0, 0, 0], 1, { hero: true, base: 'trooper', sight: 10, fires: ['bullet'] }),
+  cogge: U('Karel Cogge', 'crown', 1, 140, 0, 1, 0, 1.2, 1, 3, [0, 0, 0, 0], 1, { hero: true, base: 'settler', sight: 7, pop: 0 }),
+  petrov: U('Stanislav Petrov', 'crown', 1, 140, 0, 1, 0, 1.3, 1, 3, [0, 0, 0, 0], 1, { hero: true, sight: 8, pop: 0 }),
+  captain: U('The Captain', 'rifle', 1, 460, 26, 1.6, 6.5, 1.35, 3, 5, [0, 0, 0, 0], 1, { hero: true, base: 'trooper', sight: 10, fires: ['plasma'] }),
   sheep: U('Sheep', 'beast', 1, 7, 0, 1, 0, 0.8, 0, 0, [0, 0, 0, 0], 1, { pop: 0, sight: 3, food: 110, radius: 0.25 }),
   deer: U('Deer', 'beast', 1, 9, 0, 1, 0, 1.9, 0, 0, [0, 0, 0, 0], 1, { pop: 0, sight: 3, food: 140, radius: 0.3 }),
   boar: U('Wild Boar', 'beast', 1, 75, 4, 1.7, 0, 1.3, 0, 0, [0, 0, 0, 0], 1, { pop: 0, sight: 3, food: 330, radius: 0.35 }),
@@ -94,7 +103,7 @@ export const BUILDINGS = {
   keep: B('Castle', 4, 3, 2900, [0, 0, 600, 0], 140, { pop: 20, atk: 9, range: 8, rate: 1.6, min: 0.6, volley: 3, sight: 11, warm: 10, melee: 6, pierce: 11, room: 20, trains: ['own', 'petard', 'stonecaster'], techs: ['elite', 'lore', 'hoards', 'sapping', 'drill'] }),
   beacon: B('Wonder', 5, 4, 3000, [800, 800, 800, 800], 280, { beacon: true, warm: 14, sight: 14 }),
 };
-export const BUILD_ORDER = ['cottage', 'field', 'granary', 'sawpit', 'delving', 'harbour', 'yard', 'butts', 'stable', 'forge', 'market', 'workyard', 'abbey', 'college', 'outpost', 'palisade', 'picket', 'tower', 'wall', 'gate', 'guntower', 'hall', 'keep', 'plant', 'airfield', 'lab', 'missiles', 'beacon', 'fishtrap'];
+export const BUILD_ORDER = ['cottage', 'field', 'granary', 'sawpit', 'delving', 'harbour', 'yard', 'butts', 'stable', 'forge', 'market', 'workyard', 'abbey', 'college', 'rail', 'outpost', 'palisade', 'picket', 'tower', 'wall', 'gate', 'guntower', 'hall', 'keep', 'plant', 'airfield', 'lab', 'missiles', 'beacon', 'fishtrap'];
 
 // on: eco | all | own | a kind of troop | a single troop | build. mul multiplies, add adds.
 const m = (on, key, mul, add = 0) => ({ on, key, mul, add });

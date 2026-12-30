@@ -19,10 +19,10 @@ const ROWS = [
   [4, '', 2.6, 'hewer warden outrider ironrider gunner bombard stonecaster'],
   [5, '', 2.6, 'settler settler trooper grenadier marksman friar raider charger fieldgun'],
   [6, '', 2.8, 'settler settler trooper grenadier marksman friar rover tank carrier fieldgun trader flyer'],
-  [7, '', 2.8, 'settler settler trooper grenadier marksman friar rover tank carrier fieldgun trader flyer'],
-  [8, '', 2.8, 'settler settler trooper grenadier marksman friar rover tank carrier fieldgun trader flyer'],
+  [7, '', 2.8, 'settler settler trooper grenadier marksman friar rover tank carrier fieldgun trader flyer bomber'],
+  [8, '', 2.8, 'settler settler trooper grenadier marksman friar rover tank carrier fieldgun trader flyer bomber'],
 ];
-const FLEET = [[1, 'fishboat'], [1, 'cog'], [2, 'tradecog'], [2, 'galley'], [3, 'fireboat'], [3, 'demoship'], [4, 'gunship'], [5, 'cog'], [5, 'ironclad']], DEEP = 3.5, FIRST = -11.5, SEA = -19;
+const FLEET = [[1, 'fishboat'], [1, 'cog'], [2, 'tradecog'], [2, 'galley'], [3, 'fireboat'], [3, 'demoship'], [4, 'gunship'], [5, 'cog'], [5, 'ironclad'], [6, 'submarine']], DEEP = 3.5, FIRST = -11.5, SEA = -19;
 
 /** The sets there are to build with: who builds so, and in which age. Between the first age and the fifth every family of peoples has its own. */
 export const SETS = [['', 'aldermark', 1], ['River peoples', 'aldermark', 4], ['Mountain peoples', 'korrund', 4], ['Coast peoples', 'vessany', 4], ['Steppe peoples', 'oyuun', 4], ['', 'aldermark', 5], ['', 'aldermark', 6], ['', 'aldermark', 7], ['', 'aldermark', 8]];
@@ -46,11 +46,11 @@ export async function paradeStreet(k) {
   return { land: field(terrain, 'Units and buildings', placed), tags, ages(S) { paradeAges(S); const P = S.players[0]; P.realm = realm; study(P, age); } };
 }
 
-/** The eight colours a player can have, for trying them out on everything that is drawn up. */
-export const PAINTS = TEAM.map((c, i) => ['#' + c.getHexString(), ['Blue', 'Red', 'Gold', 'Green', 'Purple', 'Orange', 'Teal', 'White'][i]]);
+/** The sixteen colours a player can have, for trying them out on everything that is drawn up. */
+export const PAINTS = TEAM.map((c, i) => ['#' + c.getHexString(), ['Blue', 'Red', 'Gold', 'Green', 'Purple', 'Orange', 'Teal', 'White', 'Pink', 'Black', 'Lime', 'Sky blue', 'Brown', 'Burgundy', 'Navy', 'Magenta'][i]]);
 export function paintBox(now, act) { const box = el('div.paints.oak', el('b', 'Player colour')); PAINTS.forEach(([c, name], i) => { const b = press(el('button' + (i === now ? '.on' : ''), { 'aria-label': name, title: name, style: { background: c } }), () => { if (b.classList.contains('on')) return; for (const o of box.querySelectorAll('button')) o.classList.toggle('on', o === b); act(i); }); box.append(b); }); box.style.pointerEvents = 'auto'; return box; }
 /** The buttons for going from one to the next. */
-export function paradeBar(now, go, plots) { const tick = press(el('button' + (plots.on ? '.on' : ''), { title: 'The squares every building takes' }, 'Squares'), () => { plots.on = !plots.on; tick.classList.toggle('on', plots.on); plots.turn(plots.on); }); return el('div.sets.oak', [...[['Unit tree', 'tree'], ['All units', -1], ...SETS.map(([name, , age], i) => [name || CHARTERS[age].name, i])].map(([name, i]) => press(el('button' + (i === now ? '.on' : ''), name), () => { if (i !== now) go(i); })), ...(now >= 0 ? [tick] : [])]); }
+export function paradeBar(now, go, plots) { const tick = press(el('button' + (plots.on ? '.on' : ''), { title: 'The squares every building takes' }, 'Squares'), () => { plots.on = !plots.on; tick.classList.toggle('on', plots.on); plots.turn(plots.on); }); return el('div.sets.oak', [...[['Proving ground', 'proving'], ['Unit tree', 'tree'], ['All units', -1], ...SETS.map(([name, , age], i) => [name || CHARTERS[age].name, i])].map(([name, i]) => press(el('button' + (i === now ? '.on' : ''), name), () => { if (i !== now) go(i); })), ...(now >= 0 ? [tick] : [])]); }
 
 export function paradeGround() {
   const terrain = new Uint8Array(N * N), placed = [], tags = []; lake(terrain, SEA);

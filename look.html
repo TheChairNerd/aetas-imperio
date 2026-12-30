@@ -9,7 +9,7 @@ import { REALMS, TPS, SEASON } from './src/sim/data.js';
 import { createStage, quality } from './src/view/stage.js';
 import { createView } from './src/view/view.js';
 import { loadTextures } from './src/view/textures.js';
-import { loadHouses } from './src/view/houses.js';
+import { loadFirst } from './src/view/houses.js'; const loadHouses = (l, level) => loadFirst(l.map((look) => ({ look, charter: 4 })), level);
 const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? +q.get(k) : d), say = document.getElementById('say'), ids = Object.keys(REALMS), realms = (q.get('realms') || '').split(',').filter(Boolean);
 window.onerror = (m, f, l) => { say.textContent = 'ERROR ' + m + ' ' + f + ':' + l; }; window.addEventListener('unhandledrejection', (e) => { say.textContent = 'ERROR ' + (e.reason?.stack || e.reason); });
 if (q.has('pipes') && window.GPUDevice) { window.pipes = []; const P = GPUDevice.prototype, was = P.createRenderPipeline; let before = performance.now(), n = 0; P.createRenderPipeline = function (d) { const i = n++, code = d.label || ''; this.createRenderPipelineAsync(d).then(() => { const t = performance.now(); window.pipes.push([i, code.slice(0, 60), Math.round(t - before), Math.round(t)]); before = t; }); return was.call(this, d); }; }

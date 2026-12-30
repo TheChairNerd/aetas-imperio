@@ -5,17 +5,22 @@ friends on one Wi-Fi: PCs, Macs, iPads, tablets and phones in the same match. No
 
 ![A medieval town with a castle, market and windmill](docs/pictures/medieval-town.jpg)
 
-- **Eight ages**, twelve realms, up to eight sides, eight kinds of game and 24 kinds of land.
+- **A campaign that teaches the game.** The Long Chronicle: ten chapters from 878 to 2878, from a king who hides in a marsh to a colony among the stars, told aloud and painted.
+- **English and Spanish**, in every text and every voice.
+- **Eight ages**, twelve realms, up to sixteen players, eight kinds of game and 28 kinds of land in five sizes.
 - **Governments from the Industrial Age on.** Three to choose from, and changing your mind takes a revolution. In the Space Age the buildings of the free market
   take off and land elsewhere, those of the social democrats mend themselves, and those of the communists go below ground behind blast doors.
-- **Missiles, late and dear.** A launch sounds the sirens on every side and forces the blast doors open. What it hits stays poisoned.
+- **Missiles, late and dear.** Ten seconds of countdown give everybody a chance to stop the launch, then the sirens sound. What it hits stays poisoned, unless it was behind blast doors.
 - **The year turns.** Farms give little in winter, and rivers freeze: the water that protects you today is a road for your enemy.
 - **Every building is made by code**, in the style of its region, age and politics. No two houses are alike; they get damaged, burn and collapse.
-- **A map editor** with brushes for water, woods, cliffs and marsh, and with buildings, troops, animals and 50 pieces of scenery to set down.
+- **Boom and Bust**: a kind of game in which realms lend each other gold at interest, with credit ratings everybody can read. By dolarsabroso.
+- **A last stand instead of a long search.** Whoever cannot build a Town Center any more has a short time left and is shown to everybody. After the match a graph tells its story.
+- **Railways** between two markets, **submarines** under the sea, **bombers** above.
+- **A map editor** with brushes for heights, water, woods, cliffs and marsh, and with buildings, troops, animals, rocks, waterfalls, plants and 50 pieces of scenery to set down.
 - **Made for fingers and for a mouse**: everything has a button within reach of a thumb.
 - **Voice between friends**, straight from device to device.
 - **Friends anywhere**: open a table, send the link, play. The matches run between the players' own browsers, and when the host drops out, somebody else takes over.
-- **Watching**: every match on the internet is in a list, and anybody can look on, from the start or in the middle. To play at a table you need its code. Spectators talk with the players only when a player lets them.
+- **Watching**: every match on the internet is in a list, and anybody can look on, from the start or in the middle. Open tables stand in the list too, until they begin; the host decides whether anybody may sit down or only friends with the code. Spectators talk with the players only when a player lets them.
 
 ## Play offline
 
@@ -62,7 +67,7 @@ This needs [Node.js](https://nodejs.org) on one PC, and the internet once, for t
 The https address shows a warning once on every device, because its certificate was made on that PC and not bought from a company.
 Choose "Advanced", then "Continue". Only do that for this address, on your own network.
 
-The host's PC only passes messages on; close the window to end the party. A player who drops out opens the same address again and catches up.
+The host's PC only passes messages on; close the window to end the party. A computer plays for whoever drops out; they open the same address again, press "Return to your match" and catch up.
 
 ## Controls
 

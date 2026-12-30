@@ -77,7 +77,9 @@ def tinted(name, attr='Col'):
 # ── the body ───────────────────────────────────────────────────────────────────────────────
 class Man:
     """The bare body: .rough (ten thousand corners, to cut clothes from and to drape them on) and .fine (for the head and the hands that stay bare)."""
+    last = None
     def __init__(s, bundle):
+        Man.last = s
         for o in list(bpy.data.objects): bpy.data.objects.remove(o)
         with bpy.data.libraries.load(bundle) as (a, b): b.objects = [o for o in a.objects if o.startswith('GEO-body_male_realistic')]
         for o in b.objects: sc.collection.objects.link(o)
@@ -85,7 +87,7 @@ class Man:
         def shot(level, name): m.levels = level; me = bpy.data.meshes.new_from_object(body.evaluated_get(bpy.context.evaluated_depsgraph_get())); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); me.materials.clear(); return o
         s.rough = shot(min(1, s.total), 'rough'); s.fine = shot(min(3, s.total), 'fine'); s.eyes = []
         for e in eyes: M = e.matrix_world.copy(); M.translation -= at; e.parent = None; e.data.transform(M); e.matrix_world.identity(); s.eyes.append(e)
-        bpy.data.objects.remove(body); s.V = co(s.rough.data); s.tree = tree(s.rough); s.H = s.V[:, 2].max()
+        bpy.data.objects.remove(body); s.body = s.rough.data.copy(); s.body.use_fake_user = True; s.V = co(s.rough.data); s.tree = tree(s.rough); s.H = s.V[:, 2].max()
     def arm(s, V):
         """How much a spot belongs to an arm (its side is the sign of x)."""
         return ss(-0.012, 0.012, np.abs(V[:, 0]) - (0.172 + np.maximum(1.335 - V[:, 2], 0) * 0.215)) * (V[:, 2] < 1.45)
@@ -205,6 +207,13 @@ def plate(man, keep, planes, away, mat, plain=24, thick=0.010, bev=0.004, src=No
     if trim: return [plate(man, keep, planes, away, mat, plain, thick, bev, src, name), plate(man, keep, [(np.array(a, float) + unit(np.array(n, float)) * 0.0075, n) for a, n in planes], (lambda V: away(V) - 0.004) if callable(away) else away - 0.004, trim, plain, thick, bev * 0.7, src, name)]
     q = man.cut(keep, name, src); put(q.data, blur(q.data, co(q.data), 0.5, plain)); V = co(q.data); put(q.data, V + normals(q.data) * np.broadcast_to(away(V) if callable(away) else away, len(V))[:, None]); bm = bmesh.new(); bm.from_mesh(q.data)
     for a, n in planes: bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], plane_co=Vector(a), plane_no=Vector(n), clear_outer=True)
+    seen, isles = set(), []      # only the piece itself: no crumbs where a cut grazed the skin
+    for v in bm.verts:
+        if v in seen: continue
+        st, isle = [v], [v]; seen.add(v)
+        while st: isle += [w for e in st.pop().link_edges for w in e.verts if w not in seen and not seen.add(w) and not st.append(w)]
+        isles.append(isle)
+    big = max(map(len, isles), default=0); bmesh.ops.delete(bm, geom=[v for i in isles if len(i) < 0.12 * big for v in i], context='VERTS')
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0008); bm.to_mesh(q.data); bm.free(); q.data.materials.clear(); q.data.materials.append(mat); solid(q, ('SOLIDIFY', dict(thickness=thick, offset=1.0, use_rim=True)), ('BEVEL', dict(width=bev, segments=2, limit_method='ANGLE', angle_limit=0.9))); q.data.polygons.foreach_set('use_smooth', np.ones(len(q.data.polygons), bool)); return q
 
 # ── keep and look ──────────────────────────────────────────────────────────────────────────
@@ -212,9 +221,9 @@ def master(L, name, folder):
     """All pieces as one solid with its paints, for castbake.py."""
     for o in L: soft(o)
     o = join(L, name); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); o.data.polygons.foreach_set('use_smooth', np.ones(len(o.data.polygons), bool)); os.makedirs(folder, exist_ok=True); bpy.data.libraries.write(f'{folder}/{name}.blend', {o}, fake_user=True, compress=True); print('MASTER', name, len(o.data.vertices), 'corners,', len(o.data.polygons), 'triangles', flush=True); return o
-def photograph(file, views, size=(620, 900), samples=64):
+def photograph(file, views, size=(620, 900), samples=64, wide=4):
     """views: (camera place, what it looks at, height of the picture in metres)."""
     p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'OPTIX'; p.get_devices(); [setattr(d, 'use', d.type == 'OPTIX') for d in p.devices]; sc.render.engine = 'CYCLES'; sc.cycles.device = 'GPU'; sc.cycles.samples = samples; sc.cycles.use_denoising = True; sc.view_settings.view_transform = 'Standard'; w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0.62, 0.70, 0.82, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 0.75
-    s = bpy.data.lights.new('sun', 'SUN'); s.energy = 3.4; s.angle = 0.05; s.color = (1, 0.93, 0.80); so = bpy.data.objects.new('sun', s); sc.collection.objects.link(so); so.rotation_euler = (math.radians(48), 0, math.radians(-38)); fl = thing('ground', [(-4, -4, 0), (4, -4, 0), (4, 4, 0), (-4, 4, 0)], [(0, 1, 2, 3)], stuff('ground', '#6f7a48', bump=0)); cd = bpy.data.cameras.new('c'); c = bpy.data.objects.new('c', cd); sc.collection.objects.link(c); sc.camera = c; sc.render.resolution_x, sc.render.resolution_y = size; out = []
+    s = bpy.data.lights.new('sun', 'SUN'); s.energy = 3.4; s.angle = 0.05; s.color = (1, 0.93, 0.80); so = bpy.data.objects.new('sun', s); sc.collection.objects.link(so); so.rotation_euler = (math.radians(48), 0, math.radians(-38)); fl = thing('ground', [(-wide, -wide, 0), (wide, -wide, 0), (wide, wide, 0), (-wide, wide, 0)], [(0, 1, 2, 3)], stuff('ground', '#6f7a48', bump=0)); cd = bpy.data.cameras.new('c'); c = bpy.data.objects.new('c', cd); sc.collection.objects.link(c); sc.camera = c; sc.render.resolution_x, sc.render.resolution_y = size; out = []
     for i, (a, b, h) in enumerate(views): a, b = Vector(a), Vector(b); c.location = a; c.rotation_euler = (b - a).to_track_quat('-Z', 'Y').to_euler(); cd.type = 'ORTHO'; cd.ortho_scale = h if size[1] >= size[0] else h * size[0] / size[1]; sc.render.filepath = f'{file}-{i}.png'; bpy.ops.render.render(write_still=True); out.append(sc.render.filepath)
     im = [bpy.data.images.load(f) for f in out]; A = [np.array(q.pixels[:], np.float32).reshape(size[1], size[0], 4) for q in im]; W = np.concatenate(A, 1); q = bpy.data.images.new('sheet', W.shape[1], W.shape[0]); q.pixels.foreach_set(W.ravel()); q.filepath_raw = f'{file}.png'; q.file_format = 'PNG'; q.save(); [os.remove(f) for f in out]; [bpy.data.objects.remove(o) for o in (so, c, fl)]
