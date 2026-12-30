@@ -1,7 +1,7 @@
 // Plays the game from this folder, without the internet and without installing anything: a very small web server that only this computer can reach.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { spawn } from 'node:child_process';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), OPEN = ['play', 'public'].map((d) => path.join(ROOT, d) + path.sep);
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', woff2: 'font/woff2', mp3: 'audio/mpeg' };
+const TYPES = { html: 'text/html; charset=utf-8', md: 'text/plain; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', woff2: 'font/woff2', mp3: 'audio/mpeg' };
 if (!fs.existsSync(path.join(ROOT, 'play', 'index.html'))) { console.error('The folder "play" is missing. Make it with: npm install, then npm run build:play'); process.exit(1); }
 const server = http.createServer((req, res) => {
   let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; } if (p === '/' || p === '/play') { res.writeHead(302, { location: '/play/' }).end(); return; } if (p.endsWith('/')) p += 'index.html';

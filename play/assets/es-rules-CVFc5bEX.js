@@ -182,6 +182,43 @@ Copy manual and idea|Copiar manual e idea
 Copied. Paste it into the chat with your AI.|Copiado. Pégalo en el chat con tu IA.
 Read the manual|Leer el manual
 The manual|El manual
+The guide|La guía
+How to make a game type|Cómo hacer un tipo de juego
+No code is needed. A game type is made of parts that read like sentences, and the page has a button for each of them. The example all the way through is “Three Hills”, which is ready to play.|No hace falta código. Un tipo de juego se compone de partes que se leen como frases, y la página tiene un botón para cada una. El ejemplo de principio a fin es «Tres colinas», que ya se puede jugar.
+Open the example|Abrir el ejemplo
+Say what it is about|Di de qué trata
+Press “Begin a new one”, give it a name and one sentence: what is it about, and how does one win? If that is hard to say, the idea is not ready yet.|Pulsa «Empezar uno nuevo» y dale un nombre y una frase: ¿de qué trata y cómo se gana? Si cuesta decirlo, la idea todavía no está lista.
+Three hills lie around the middle. Hold them, and 900 points win.|Hay tres colinas alrededor del centro. Ocúpenlas: con 900 puntos se gana.
+Decide how it begins|Decide cómo empieza
+Goods, villagers, the first age, a truce. Whatever you leave alone stays as in an ordinary match.|Recursos, aldeanos, la primera edad, una tregua. Lo que no toques queda como en una partida normal.
+400 food and wood, 200 stone and gold, and six villagers.|400 de comida y de madera, 200 de piedra y de oro, y seis aldeanos.
+Put places on the land|Pon lugares en el mapa
+Where does it happen? A place belongs to the side whose soldiers stand there alone. Not every game needs one.|¿Dónde ocurre? Un lugar es del bando cuyos soldados estén allí sin enemigos. No todos los juegos necesitan uno.
+Three places around the middle, each with a flag.|Tres lugares alrededor del centro, cada uno con una bandera.
+Count something|Cuenta algo
+A counter is a number the game remembers: points, seconds, waves. It shows by itself on the screen.|Un contador es un número que el juego recuerda: puntos, segundos, oleadas. Aparece solo en la pantalla.
+“Glory”, one number for every side, shown as a bar that is full at 900.|«Gloria», un número por bando, en una barra que se llena al llegar a 900.
+Say what happens|Di qué ocurre
+Every rule reads like a sentence: when something happens, sometimes only if something is true, then this is done.|Cada regla se lee como una frase: cuando ocurre algo, a veces solo si algo se cumple, entonces se hace esto.
+Every second, for every side that holds a hill: one point of Glory for each of them.|Cada segundo, para cada bando que ocupe una colina: un punto de Gloria por cada una.
+Give it an end|Dale un final
+Say how one wins. If a match could go on for ever, add a time at which whoever is ahead wins.|Di cómo se gana. Si una partida pudiera no acabar nunca, pon una hora en la que gane quien vaya por delante.
+Whoever has 900 points of Glory wins.|Gana quien llegue a 900 puntos de Gloria.
+Tell the players|Cuéntaselo a los jugadores
+One sentence at the beginning tells everybody what to do. Buttons that do something special are possible too. Beside it you see at once how the screen will look.|Una frase al comienzo le dice a todo el mundo qué hay que hacer. También puede haber botones que hagan algo especial. Al lado ves enseguida cómo quedará la pantalla.
+“Hold the hills: every hill brings a point a second.”|«Ocupen las colinas: cada una da un punto por segundo.»
+Think of the computer players|Piensa en los jugadores de la computadora
+They read your rules and work out what to go for. If they miss the point, tell them yourself.|Leen tus reglas y deducen qué les conviene. Si no lo entienden bien, díselo tú.
+Holding the hills matters most to them, fighting comes second.|Lo que más les importa es ocupar las colinas; luchar viene después.
+Let it be checked|Haz la prueba
+Press “Check”. The page looks whether your game can be won, and computer players try it in three whole matches. What is wrong is marked where it stands.|Pulsa «Probar». La página mira si tu juego se puede ganar, y los jugadores de la computadora lo prueban en tres partidas enteras. Lo que esté mal queda marcado en su sitio.
+Play it, and share it|Juégalo y compártelo
+“Play it” begins a match at once. “Share” makes a link that carries the whole game to your friends.|«Jugarlo» empieza una partida enseguida. «Compartir» crea un enlace que lleva el juego entero a tus amigos.
+It also puts your game into the public list, where everybody finds it, here and in the game.|También pone tu juego en la lista pública, donde lo encuentra todo el mundo, aquí y en el juego.
+In a hurry? “Ready pieces” puts a whole mechanic into your game with one touch: its counter, its place and its rules.|¿Tienes prisa? «Piezas listas» pone una mecánica entera en tu juego con un toque: su contador, su lugar y sus reglas.
+Every part in detail|Cada parte en detalle
+The manual names everything a game type can do, every unit and every building, and has two whole examples. It is in English, because AIs read it best that way.|El manual nombra todo lo que puede hacer un tipo de juego, cada unidad y cada edificio, y trae dos ejemplos completos. Está en inglés, porque así lo leen mejor las IA.
+As plain text, for an AI|Como texto, para una IA
 Paste its answer here.|Pega aquí su respuesta.
 Take it over|Aceptarla
 There is no game type in this text.|En este texto no hay ningún tipo de juego.

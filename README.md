@@ -46,7 +46,7 @@ pictures in the settings.
 ## Play with friends over the internet
 
 "Play with friends" opens a table with a code of five letters. Friends open the link or type the code. For this, the game needs a small meeting place where the
-browsers find each other; it never sees the match, unless two devices cannot reach each other directly, and then it passes their messages on. It also keeps the list of running matches,
+browsers find each other. It does not see a match while it is played, unless two devices cannot reach each other directly, and then it passes their messages on. When a match is over, its recording goes there, and everybody can watch it for five days. It also keeps the list of running matches,
 with the names the players have typed, so that anybody can watch one. A match leaves the list when it ends.
 
 - **To try it**: `npm run meet` starts one on this computer, and `npm run dev` finds it by itself.
@@ -95,6 +95,8 @@ For trying things out, press 9 three times in a match (on a phone or tablet, tap
 ## Your own kind of game
 
 When you set up a match, press `More, or your own` under the kinds of game: from there the way leads to the rules workshop. Its address is `rules/` beside the game (offline `play/rules/`, with the development server http://localhost:5200/rules/). A game type is made of blocks that read like sentences: what everybody begins with, what is counted, which places matter, what happens, how it is won, what stands on the screen, and what the computer players go for. The page reads it back in plain words, and a check plays three whole matches with it before anybody else has to. A link carries the whole type to a friend; at a table online, everybody gets the rules of the host.
+
+The page has a guide in ten steps (`rules/#guide`). [rules/README.md](rules/README.md) says how to put the workshop on your own website, how to give it an address of its own, and what the public list needs.
 
 An AI can do it too. [The manual](rules/MANUAL.md) says everything about the format, and `rules/mcp.mjs` is an MCP server that reads, explains, checks, plays and keeps types. It needs nothing but Node 20:
 
