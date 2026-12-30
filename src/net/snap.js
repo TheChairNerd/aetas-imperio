@@ -8,7 +8,7 @@ import { K } from '../sim/map.js';
 
 /** What follows from the setup alone, and is never changed afterwards. */
 const MEAT = K.MEAT, SAME = new Set(['paths', 'rng', 'rule', 'cal', 'height']), KINDS = { Uint8Array, Int32Array, Float32Array, Uint16Array, Int16Array, Uint32Array, Int8Array, Float64Array };
-const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }, bytes = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+export const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }, bytes = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 
 /** Everything about the match S as text. Things that are used in several places stay one thing. */
 export function pack(S) {
@@ -45,7 +45,7 @@ export function unpack(text, setup, old = false) {
  */
 export function graft(S, U) {
   const news = [], N = S.N, stays = new Map(), fill = (o, v) => { for (const k of Object.keys(o)) if (!(k in v)) delete o[k]; return Object.assign(o, v); };
-  for (let i = 0; i < N * N; i++) { const a = S.nodeK[i], b = U.nodeK[i]; if (a === b) continue; const x = i % N, y = (i - x) / N; if (a) news.push({ k: 'node', i, x, y }); if (b === MEAT) news.push({ k: 'meat', i, x, y, type: 'deer' }); }
+  for (let i = 0; i < N * N; i++) { const a = S.nodeK[i], b = U.nodeK[i]; if (a === b) continue; const x = i % N, y = (i - x) / N; if (a) news.push({ k: 'node', i, x, y }); if (b === MEAT) news.push({ k: 'meat', i, x, y, type: 'deer' }); else if (b) news.push({ k: 'grow', i, x, y }); /* only a recording goes back */ }
   let x0 = N, y0 = N, x1 = -1, y1 = -1; for (let i = 0; i < N * N; i++) if (S.terrain[i] !== U.terrain[i]) { const x = i % N, y = (i - x) / N; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } if (x1 >= 0) news.push({ k: 'ground', x0, y0, x1, y1 });
   for (const e of U.ents) { const o = S.byId.get(e.id); if (o && o.type === e.type) stays.set(e, o); } U.players.forEach((p, i) => { if (S.players[i]) stays.set(p, S.players[i]); });
   /** Everything that points to a copy points to the thing itself again. */
@@ -60,6 +60,6 @@ export function graft(S, U) {
 }
 
 // ── for the way there: pressed small, where the browser can ──
-const pipe = async (data, through) => new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(through)).arrayBuffer());
+export const pipe = async (data, through) => new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(through)).arrayBuffer());
 export async function press(text) { return typeof CompressionStream === 'undefined' ? '0' + text : '1' + b64(await pipe(new TextEncoder().encode(text), new CompressionStream('deflate-raw'))); }
 export async function open(data) { return data[0] === '0' ? data.slice(1) : new TextDecoder().decode(await pipe(bytes(data.slice(1)), new DecompressionStream('deflate-raw'))); }

@@ -3,10 +3,9 @@
 // meeting place instead. When the keeper goes away, the first of the others takes the table over, with everything their device knows of the match.
 import { createRoom } from '../../server/referee.js';
 import { createNet } from './net.js';
+import { MEET } from './where.js'; export { MEET };
 
-const env = import.meta.env || {}, HERE = typeof location === 'undefined' ? null : location, dev = env.DEV && HERE?.protocol === 'http:' ? `ws://${HERE.hostname}:8795` : '';
-/** Where the browsers meet, or '' when this version of the game was built without such a place. */
-export const MEET = env.VITE_HM_MEET || dev;
+const env = import.meta.env || {};
 /** Everybody at a table must run the very same rules. */
 export const RULES = typeof __RULES__ === 'string' ? __RULES__ : 'home';
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]; try { const more = JSON.parse(env.VITE_HM_ICE || '[]'); if (Array.isArray(more)) ICE.push(...more); } catch { /* not valid JSON: ignored */ }

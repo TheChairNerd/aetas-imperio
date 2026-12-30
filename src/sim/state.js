@@ -4,6 +4,7 @@
 import { UNITS, BUILDINGS, TPS } from './data.js';
 import { stat, canPlace, canPay, pay, goOut, gap, foes, soldier, shoreSpot } from './sim.js';
 import { K } from './map.js';
+import { clever as smart } from './temper.js';
 
 export const LINES = {
   fm: { names: { 6: 'Free Market', 7: 'Democracy', 8: 'Techno-Feudalism' }, power: 'fly', can: 'Its buildings are ships. They take off, hover and settle down somewhere else.', but: 'In the air they neither train, study nor shoot.' },
@@ -176,7 +177,7 @@ export function politics(S) {
 // ── the computer players ──
 /** Holds office, looks after its buildings, runs from missiles and now and then sends one. True while it saves up for the next. */
 export function reign(S, P, give, M, L, towns, folk, army, raise) {
-  if (P.charter > 5 && !P.chose) give({ k: 'govern', line: P.line }); const clever = P.ai !== 'easy';
+  if (P.charter > 5 && !P.chose) give({ k: 'govern', line: P.line }); const clever = smart(P);
   if (P.charter > 7) {
     const hot = []; for (const e of S.ents) if (e.unit && !e.in && e.hp > 0 && soldier(e) && foes(S, P.id, e.p)) hot.push(e);
     for (const b of towns) {

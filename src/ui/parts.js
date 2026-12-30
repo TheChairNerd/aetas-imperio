@@ -4,6 +4,10 @@ import { el } from './dom.js';
 import { TEAM_CSS } from '../view/shared.js';
 import { T, K } from '../sim/map.js';
 import { SEASONS, WARMTH } from '../sim/data.js';
+import { truceLeft } from '../sim/sim.js';
+
+/** How long nobody can attack: a truce without an end that is known says only that there is one. */
+export const peaceText = (S) => { const s = truceLeft(S); return Number.isFinite(s) ? `Truce · ${Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')}` : 'Truce'; };
 
 /** What the seasons are called in this land. */
 export const seasonsOf = (S) => (S.winter === 'none' ? WARMTH : SEASONS);

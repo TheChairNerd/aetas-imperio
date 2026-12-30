@@ -16,7 +16,7 @@ const WOODS = { '': 'log log stump stump mushrooms mushrooms boulders dead', sou
 const SAND = new Set(['ruin', 'columns', 'cairn', 'stump', 'log', 'mushrooms', 'flowers', 'boulders']);
 
 export function createScenery({ scene, S, C, Q, land, blocks, me = 0, off = false }) {
-  const { N } = S, things = new Map(), rich = Q.flat ? 0.08 : Q.least ? 0.2 : Q.level === 'low' ? 0.45 : 1, dry = S.air === 'desert' || S.air === 'south'; let held = '', last = -1, gone = false, asked = null;
+  const { N } = S, things = new Map(), rich = Q.plain ? 0 : Q.flat ? 0.08 : Q.least ? 0.2 : Q.level === 'low' ? 0.45 : 1, dry = S.air === 'desert' || S.air === 'south'; let held = '', last = -1, gone = false, asked = null;
   const wet = (t) => t === T.RIVER || abyss(t) || t === T.FORD || t === T.REEDS, at = (a, x, y) => (x >= 0 && y >= 0 && x < N && y < N ? a[y * N + x] : -1);
 
   /** From very far up nobody sees a milestone, but each one is a piece of its own to draw, and once more for its shadow: on the widest lands there are two thousand. So

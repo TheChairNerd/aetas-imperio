@@ -690,9 +690,40 @@ Buildings mend themselves|Los edificios se reparan solos
 const PAGES = `
 ## the front page and the table
 Loading|Cargando
-Gentle|Tranquila
+Gentle|Tranquilo
 Steady|Normal
 Fierce|Feroz
+Beginner|Principiante
+Ruthless|Implacable
+How well they play|Qué tan bien juegan
+What kind of player they are|Qué clase de jugador son
+All computer players like this|Todos los de la computadora así
+{}: how they play|{1}: cómo juega
+By chance|Al azar
+You find out when you meet them.|Lo descubres cuando te los encuentras.
+Commander|Comandante
+Raider|Saqueador
+Builder|Constructor
+Merchant|Mercader
+Scholar|Erudito
+Avenger|Vengador
+For whoever plays for the first time.|Para quien juega por primera vez.
+Never has many more soldiers than you, is never an age ahead for long, comes late and with few, and goes home again.|Nunca tiene muchos más soldados que tú, nunca te lleva una edad de ventaja por mucho tiempo, llega tarde y con pocos, y se vuelve a casa.
+Slow, with few people.|Lento y con poca gente.
+The first soldiers come after ten minutes or so.|Los primeros soldados llegan más o menos a los diez minutos.
+Builds up in good order and comes in waves that grow.|Crece en buen orden y ataca en oleadas cada vez más grandes.
+Strikes where it hurts, and knows when to turn back.|Golpea donde duele y sabe cuándo retirarse.
+No free goods: it only plays better.|Sin recursos regalados: solo juega mejor.
+Many workers, no idle moment, and big armies.|Muchos trabajadores, ni un momento ocioso y ejércitos grandes.
+A bit of everything, and marches in good order.|Un poco de todo, y marcha en buen orden.
+Comes early and often, with few and on horseback.|Llega temprano y seguido, con pocos y a caballo.
+Goes for fields and workers, and is gone again.|Va por los campos y los trabajadores, y desaparece otra vez.
+Sits behind towers and castles, comes late with many, and dreams of a Wonder.|Se queda detrás de torres y castillos, llega tarde con muchos y sueña con una Maravilla.
+Gold first: an early market, and more workers than anybody.|Primero el oro: un mercado temprano y más trabajadores que nadie.
+The army comes later, and it is well paid.|El ejército llega después, y está bien pagado.
+Always first in the next age, with few soldiers to show for it at the start.|Siempre llega primero a la siguiente edad, aunque al principio con pocos soldados.
+In no hurry, until somebody hurts them.|Sin prisa, hasta que alguien le hace daño.
+Then only that one counts.|Entonces solo cuenta ese.
 Small|Pequeño
 Medium|Mediano
 Large|Grande
@@ -929,6 +960,60 @@ The others go on without you.|Los demás siguen sin ti.
 {} has resigned|{1} se rindió
 Your ally {} has resigned|Tu aliado {1} se rindió
 Where the sides begin|Dónde empiezan los bandos
+Settings of the match|Ajustes de la partida
+Watch again|Ver otra vez
+Recorded matches|Partidas grabadas
+This recording is not there any more.|Esta grabación ya no está.
+This recording was made with an older version of the game, which is not there any more.|Esta grabación se hizo con una versión anterior del juego que ya no está disponible.
+This recording is damaged.|Esta grabación está dañada.
+Turning the pages|Pasando las páginas
+Looking for that moment of the match.|Buscando ese momento de la partida.
+Record my matches|Grabar mis partidas
+Watch the recording|Ver la grabación
+One moment: what everybody saw is being put together|Un momento: se está reuniendo lo que vio cada uno
+Pause ( space )|Pausa ( espacio )
+Pause|Pausa
+Play ( space )|Reproducir ( espacio )
+Play|Reproducir
+Time|Tiempo
+Speed ( + and − )|Velocidad ( + y − )
+Everybody’s pointers|Los punteros de todos
+Ten seconds back|Diez segundos atrás
+You see what {} saw|Ves lo que vio {1}
+Back to the view of {}|Volver a la vista de {1}
+See what they saw|Ver lo que vio
+Every match you play is recorded on this device: watch it again from every side, with what everybody saw and where their pointer was. It stays for five days, with a star for good.|Cada partida que juegas se graba en este dispositivo: vuelve a verla desde todos los ángulos, con lo que vio cada uno y dónde estaba su puntero. Se queda cinco días; con una estrella, para siempre.
+On this device|En este dispositivo
+With a star|Con estrella
+Every match that is played on the internet stays here for five days, so that anybody can watch it.|Cada partida que se juega por internet se queda aquí cinco días para que cualquiera pueda verla.
+These matches were good enough to keep. They stay for good.|Estas partidas merecían guardarse. Se quedan para siempre.
+Looking for recordings…|Buscando grabaciones…
+One moment…|Un momento…
+None has a star yet.|Ninguna tiene estrella todavía.
+There is none at the moment. The next match with friends on the internet will be here.|No hay ninguna por ahora. La próxima partida con amigos por internet estará aquí.
+stays for good|se queda para siempre
+goes within a day|se va en menos de un día
+stays {} more days|se queda {1} días más
+The recordings of everybody do not answer. Try again in a moment.|Las grabaciones de todos no responden. Prueba otra vez en un momento.
+Recording is on|Grabación activada
+Recording is off|Grabación desactivada
+This file holds no recording of a match, or it is damaged.|Este archivo no contiene la grabación de una partida o está dañado.
+Press again to delete it|Pulsa otra vez para borrarla
+Press again to delete it for good.|Pulsa otra vez para borrarla para siempre.
+This browser keeps no recordings.|Este navegador no guarda grabaciones.
+There is none yet. The next match you play will be here.|Todavía no hay ninguna. La próxima partida que juegues estará aquí.
+It stays for good|Se queda para siempre
+Keep it for good|Guardarla para siempre
+Delete|Borrar
+Save it as a file|Guardarla como archivo
+not finished|sin terminar
+Made with an older version of the game, which is not there any more.|Hecha con una versión anterior del juego que ya no está disponible.
+Truce at the beginning|Tregua al principio
+No truce|Sin tregua
+Until the first thaw|Hasta el primer deshielo
+{} minutes|{1} minutos
+Truce: nobody can attack for the first {} minutes|Tregua: nadie puede atacar durante los primeros {1} minutos
+The truce ends in one minute|La tregua termina en un minuto
 Allies together|Aliados juntos
 Anywhere|Al azar
 Stop watching|Dejar de mirar
@@ -2331,6 +2416,31 @@ Rules of their own|Con reglas propias
 This device does not have that kind of game.|Este dispositivo no tiene ese tipo de partida.
 Keep it on this device|Guardarlo en este dispositivo
 It is on your shelf now|Ya está en tu estante
+from the public list|de la lista pública
+Look for a game|Busca un juego
+This game was made with a newer version. Load the page again to play it.|Este juego se hizo con una versión más nueva. Recarga la página para jugarlo.
+This game was made with a newer version.|Este juego se hizo con una versión más nueva.
+Load the page again to play it.|Recarga la página para jugarlo.
+Play this|Jugar a esto
+Looking …|Buscando…
+Nothing like that is in the public list.|No hay nada parecido en la lista pública.
+Nobody has published a game yet.|Nadie ha publicado un juego todavía.
+Yours could be the first.|El tuyo podría ser el primero.
+Show more|Mostrar más
+From everybody|De todo el mundo
+See what other players have made|Mira lo que han hecho otros jugadores
+This game is too long for the public list.|Este juego es demasiado largo para la lista pública.
+The public list could not read this game.|La lista pública no pudo leer este juego.
+This very game is in the public list already.|Este mismo juego ya está en la lista pública.
+You have twenty games in the public list.|Tienes veinte juegos en la lista pública.
+Take one out first.|Quita uno primero.
+The public list is full at the moment.|La lista pública está llena en este momento.
+Too many games are arriving at the moment.|Están llegando demasiados juegos en este momento.
+Try again a little later.|Inténtalo un poco más tarde.
+This game is not in the public list any more.|Este juego ya no está en la lista pública.
+The public list does not answer.|La lista pública no responde.
+Try again in a moment.|Inténtalo de nuevo en un momento.
+This is one of the examples: everybody has it already.|Este es uno de los ejemplos: ya lo tiene todo el mundo.
 There is no room left on this device|No queda sitio en este dispositivo
 they did what the rules asked for.|cumplieron lo que pedían las reglas.
 nobody else is left.|no queda nadie más.

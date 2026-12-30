@@ -3,6 +3,7 @@
 // water round them. Everything moves on the graphics card; the list is only written again when other shoals come into view.
 import * as THREE from 'three/webgpu';
 import { attribute, positionLocal, positionWorld, normalLocal, transformNormalToView, varying, uniform, vec2, vec3, float, mix, smoothstep, step, abs, max, min, sin, cos, fract, floor, length } from 'three/tsl';
+import { plainly, tone } from './plain.js';
 
 /** Back, flank, belly, fins, and how the dark marks lie: 0 none, 1 slanting stripes, 2 broad bars, 3 spots. Lighter than life, so that they show on dark water. */
 const KINDS = [
@@ -46,6 +47,7 @@ export function createShoals(scene, C, Q) {
     const e = length(vec2(b.x.sub(0.085).mul(9), b.y.sub(0.22).mul(1.15))); coat = mix(coat, mix(vec3(0.02), vec3(0.95, 0.86, 0.45), smoothstep(0.13, 0.19, e)), smoothstep(0.34, 0.27, e).mul(step(b.z, 0.5)));
   }
   coat = mix(coat, pick('fin').mul(sin(b.x.mul(90).add(b.y.mul(20))).mul(0.12).add(0.95)), b.z); const sunk = smoothstep(WATER + 0.035, WATER - 0.05, positionWorld.y); m.colorNode = shade(mix(coat, vec3(0.10, 0.27, 0.28), sunk.mul(0.55))); m.emissiveNode = m.colorNode.mul(0.12);
+  if (Q.plain) plainly(C, m, tone('fish'), null);
   const fish = new THREE.Mesh(g, m); fish.frustumCulled = false; fish.receiveShadow = Q.level === 'high'; fish.name = 'shoal'; scene.add(fish);
 
   // The water over them: a lighter patch that glitters, rings where a back broke the surface, two more for the one that leapt.
@@ -56,6 +58,7 @@ export function createShoals(scene, C, Q) {
   { const T2 = V.z.mul(2.6).add(3.4), c = t.add(V.z.mul(17)), s = fract(c.div(T2)).mul(T2), q = fract(floor(c.div(T2)).mul(0.381).add(V.z)).mul(6.2832), d = vec2(cos(q), sin(q)); foam = foam.add(ring(d.mul(-0.45), min(s.div(1.5), 1), 0.75)).add(ring(d.mul(0.45), min(max(s.sub(0.9), 0).div(1.7), 1), 1.0).mul(1.4)).add(smoothstep(0.22, 0.05, length(p.sub(d.mul(0.45)))).mul(smoothstep(0.88, 0.94, s)).mul(smoothstep(1.35, 0.95, s))); }
   const glitter = smoothstep(0.58, 0.72, n(positionWorld.xz.mul(0.62).add(vec2(t.mul(0.045), t.mul(-0.03)))).a).mul(smoothstep(0.42, 0.6, n(positionWorld.xz.mul(0.4).sub(t.mul(0.03))).r)), soft = smoothstep(1.35, 0.25, far.add(n(positionWorld.xz.mul(0.35)).a.sub(0.5).mul(0.5)));
   w.colorNode = shade(mix(vec3(0.17, 0.52, 0.50), vec3(0.88, 0.97, 1.0), min(foam.mul(0.8).add(glitter.mul(0.35)), 1))); w.opacityNode = min(soft.mul(0.34).add(foam.mul(0.42).mul(smoothstep(1.55, 1.2, far))).add(glitter.mul(soft).mul(0.16)), 0.9).mul(wet);
+  if (Q.plain) { plainly(C, w, tone('shallow'), null, false); w.opacityNode = step(far, 1.35).mul(wet).mul(0.7); }
   const patch = new THREE.Mesh(pg, w); patch.frustumCulled = false; patch.renderOrder = 2; patch.name = 'shoal water'; scene.add(patch); let was = '';
   return {
     /** list: { i, x, y, left }: where shoals are in the picture and how much they still hold; dist: how far away the eye is. From far off they are drawn larger. */

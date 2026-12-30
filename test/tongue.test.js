@@ -1,12 +1,12 @@
 // Nothing the player can read may stay English when they play in Spanish. This reads the code itself: every text in it has to be in src/words/es*.js, or in the list of
 // things that are not for reading.
-import { STATES } from '../src/sim/credit.js';
+import { STATES } from '../src/sim/credit.js'; import { LEVELS, TEMPERS, CHANCE } from '../src/sim/temper.js';
 import { describe, it, expect } from 'vitest'; import { parseAst } from 'vite'; import fs from 'node:fs'; import path from 'node:path';
 import es, { more } from '../src/words/es.js'; import rules from '../src/words/es-rules.js'; import { SPOKEN, TALE } from '../src/words/es-tale.js'; import { LINES, WHO } from '../src/campaign/script.js'; import { table, translate } from '../src/ui/tongue.js';
 import { WHEN, WHAT, DEED, RUNS, PEOPLE, OWNER, SPOT, GOOD, SEASON } from '../src/rules/parts.js'; import { PIECES } from '../src/rules/pieces.js'; import { SIGNS, KEYS, USUAL, LOOKS, TRADES, AIMS, GROUPS } from '../src/sim/own.js'; import { UNITS, BUILDINGS, TECHS, CHARTERS, REALMS } from '../src/sim/data.js'; import { NUKES } from '../src/sim/state.js'; import { NOTES } from '../src/ui/words.js'; import { MODES } from '../src/sim/modes.js'; import { MAPS } from '../src/sim/map.js'; import { allChapters, CAMPAIGNS } from '../src/campaign/index.js';
 const game = { ...es, exact: new Map(es.exact), forms: [...es.forms] }; /* what the game itself knows: the words of the workshop are only loaded there */ more(rules);
 const list = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? list(path.join(d, e.name)) : [path.join(d, e.name).replaceAll('\\', '/')]));
-const FILES = ['src/main.js', 'src/match.js', 'server/referee.js', 'src/view/epochs.js', 'src/view/street.js', ...['data', 'later', 'modes', 'map', 'state', 'sim', 'tale'].map((n) => `src/sim/${n}.js`), ...list('src/ui').filter((f) => f.endsWith('.js')), ...list('src/net'), ...list('src/campaign').filter((f) => !f.endsWith('script.js'))];
+const FILES = ['src/main.js', 'src/match.js', 'server/referee.js', 'src/view/epochs.js', 'src/view/street.js', ...['data', 'later', 'modes', 'map', 'state', 'sim', 'temper', 'tale'].map((n) => `src/sim/${n}.js`), ...list('src/ui').filter((f) => f.endsWith('.js') && f !== 'src/ui/tune.js' /* only for whoever works on the game */), ...list('src/net'), 'src/rules/everybody.js', ...list('src/campaign').filter((f) => !f.endsWith('script.js'))];
 // Names of people and places, keys on the keyboard, words the code itself uses, and codes that are typed.
 const SAME = new Set(fs.readFileSync(new URL('./same-in-every-tongue.txt', import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean));
 const code = (s) => /[{};<>]|gradient\(|^\.|^#|^M\d|\/\w+\.\w+|rgba?\(|\dpx|^\d|calc\(|var\(--|^[A-Z_0-9]+$|^[a-z]+[-_:.][\w.-]+$|=>|^\s*$/.test(s);
@@ -29,7 +29,7 @@ describe('Spanish', () => {
   it('the storyteller keeps to words that fit every screen and every version', () => { const bad = Object.entries(SPOKEN).filter(([, t]) => /\b(toca|tocar|clic|pulsa)\b/i.test(t) && !/toque/i.test(t) || /Edad (de|del|Oscura|Feudal|Moderna|Industrial|Espacial)/.test(t)); expect(bad).toEqual([]); });
   it('every name and note of the rules', () => {
     const miss = new Set(), look = (o, deep = 0) => { if (!o || typeof o !== 'object' || deep > 4) return; for (const [k, v] of Object.entries(o)) { if (['name', 'note', 'names', 'perks', 'lines', 'what', 'power', 'no'].includes(k)) for (const t of [v].flat()) { if (typeof t === 'string') translate(t, es, miss); else look(t, deep + 1); } else if (typeof v === 'object') look(v, deep + 1); } };
-    for (const T of [UNITS, BUILDINGS, TECHS, CHARTERS, REALMS, MODES, MAPS, STATES]) look(T); expect([...miss].filter((t) => !SAME.has(t))).toEqual([]);
+    for (const T of [UNITS, BUILDINGS, TECHS, CHARTERS, REALMS, MODES, MAPS, STATES, LEVELS, TEMPERS, { CHANCE }]) look(T); expect([...miss].filter((t) => !SAME.has(t))).toEqual([]);
   });
   it('every word of every chapter', () => { const miss = new Set(); for (const c of CAMPAIGNS) for (const t of [c.name, c.note]) translate(t, es, miss); for (const { chapter: c } of allChapters()) for (const t of [c.name, c.date, c.place, c.teaches, ...(c.learned || [])]) if (t) translate(t, es, miss); expect([...miss]).toEqual([]); });
   it('finds texts with something in them, lists and several sentences', () => {

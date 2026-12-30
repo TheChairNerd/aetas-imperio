@@ -4,6 +4,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Fn, int, attribute, texture, uv, uniform, positionLocal, positionWorld, normalLocal, normalViewGeometry, normalWorldGeometry, transformNormalToView, vec2, vec3, vec4, float, mix, smoothstep, step, sin, cos, mod, abs, min, max, clamp, instanceIndex, varying, hash } from 'three/tsl';
 import { TEX, PLANT, GROUND, loadNature, exactly } from './textures.js';
 import { tame } from './shared.js';
+import { plainly, tone } from './plain.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 export function lump(r, seed, detail = 1, squash = 0.85) { let g = new THREE.IcosahedronGeometry(r, detail); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, r * 0.01); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.17 * Math.sin(x * 4.5 / r + seed * 3.1) * Math.cos(z * 3.5 / r + seed) + 0.1 * Math.sin(y * 5.5 / r + seed * 1.7); p.setXYZ(i, x * k, y * k * squash, z * k); } g.computeVertexNormals(); return g; }
@@ -53,18 +54,20 @@ export function leafMaterial(C, { many = true, fill = 0.09 } = {}) {
 
 /** Stone with a photographed skin, laid on from above and from the sides. */
 export function rockMaterial(C, Q) {
+  if (Q.plain) return plainly(C, new THREE.MeshStandardNodeMaterial(), tone('rock'));
   const { shade, snowed, n } = C, mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.92 }), base = attribute('color', 'vec3'), metal = step(1.5, attribute('aLeaf', 'vec4').w), p = positionWorld, side = smoothstep(0.75, 0.45, normalWorldGeometry.y), q = mix(p.xz, vec2(p.x.sub(p.z).mul(0.7), p.y), step(0.5, side)).mul(0.62), pic = texture(TEX.ground, q).depth(GROUND.rock).rgb, moss = smoothstep(0.52, 0.72, n(p.xz.mul(0.31)).a).mul(smoothstep(0.35, 0.85, normalWorldGeometry.y)), c = mix(base.mul(pic.mul(4.2)), vec3(0.10, 0.145, 0.035).mul(pic.g.mul(5)), moss.mul(0.55));
   mat.colorNode = shade(snowed(mix(c, base, metal), 0.95, 0.35)); mat.roughnessNode = mix(float(0.93), float(0.22), metal); mat.metalnessNode = metal.mul(0.55); mat.emissiveNode = shade(base).mul(metal).mul(0.18); if (Q.fine) { const m = exactly(TEX.groundN, q, int(GROUND.rock)).toVar(); mat.normalNode = transformNormalToView(normalLocal.add(vec3(m.r.sub(0.5), 0, m.g.sub(0.5).negate()).mul(1.3).mul(metal.oneMinus()))).normalize(); } return mat;
 }
 
 /** Ore, stone and crags with their baked skin. The facing in the picture is that of the piece itself, so every one that stands turned must say how far (iTurn). */
 export function oreMaterial(C, Q) {
+  if (Q.plain) { const ore = uniform(0).onObjectUpdate(({ object }) => object.userData.ore || 0); return plainly(C, new THREE.MeshStandardNodeMaterial(), mix(mix(tone('rock'), tone('gold'), step(0.5, ore)), tone('stone'), step(1.5, ore))); }
   const { U, shade, snowed } = C, T = TEX.ore, mat = new THREE.MeshStandardNodeMaterial(), q = uv(), m = texture(T.mask, q), gold = smoothstep(0.25, 0.75, m.g), sky = m.r, way = attribute('iTurn', 'vec2'), t = exactly(T.normal, q).rgb.mul(2).sub(1).toVar(), N = vec3(t.x.mul(way.x).add(t.z.mul(way.y)), t.y, t.z.mul(way.x).sub(t.x.mul(way.y))), rgb = texture(T.colour, q).rgb, id = varying(positionWorld.x.mul(7.7).add(positionWorld.z.mul(5.3)));
   const paint = shade(snowed(mix(rgb.mul(1.22), rgb.mul(vec3(1.36, 0.98, 0.42)), gold), 0.95, 0.35)).mul(sky.mul(0.55).add(0.45)); mat.colorNode = paint; mat.aoNode = sky; mat.roughnessNode = mix(float(0.92), float(0.30), gold); mat.metalnessNode = gold.mul(0.55);
   const glint = smoothstep(0.93, 1.0, sin(U.time.mul(1.1).add(id.mul(3)).add(q.x.mul(90)).add(q.y.mul(70)))).mul(gold); mat.emissiveNode = shade(rgb).mul(gold).mul(glint.mul(1.6).add(0.22)); mat.normalNode = Q.fine || Q.level !== 'low' ? transformNormalToView(N).normalize() : normalViewGeometry; return mat;
 }
 /** Many of one piece: the shape is shared, the turns are their own. */
-export function orePieces(name, mat, n) { const b = TEX.ore.geo[name], g = new THREE.BufferGeometry(); for (const k in b.attributes) g.setAttribute(k, b.attributes[k]); g.setIndex(b.index); g.setAttribute('iTurn', new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2)); g.boundingSphere = b.boundingSphere; const im = new THREE.InstancedMesh(g, mat, n); im.castShadow = im.receiveShadow = true; im.put = (i, m, turn) => { im.setMatrixAt(i, m); g.attributes.iTurn.setXY(i, Math.cos(turn), Math.sin(turn)); g.attributes.iTurn.needsUpdate = true; }; return im; }
+export function orePieces(name, mat, n) { const b = TEX.ore.geo[name], g = new THREE.BufferGeometry(); for (const k in b.attributes) g.setAttribute(k, b.attributes[k]); g.setIndex(b.index); g.setAttribute('iTurn', new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2)); g.boundingSphere = b.boundingSphere; const im = new THREE.InstancedMesh(g, mat, n); im.userData.ore = name.startsWith('gold') ? 1 : name.startsWith('stone') ? 2 : 0; im.castShadow = im.receiveShadow = true; im.put = (i, m, turn) => { im.setMatrixAt(i, m); g.attributes.iTurn.setXY(i, Math.cos(turn), Math.sin(turn)); g.attributes.iTurn.needsUpdate = true; }; return im; }
 
 const trunk = (s, x0, y0, z0, x1, y1, z1, r0, r1, c = '#6d5a45', n = 5) => { const a = V(x0, y0, z0), b = V(x1, y1, z1), d = b.clone().sub(a), l = d.length(), g = new THREE.CylinderGeometry(r1, r0, l, n, 1, true); g.translate(0, l / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize())); g.translate(x0, y0, z0); return s.solid(g, c, { low: 0.7 }); };
 /** Bare twigs along the limbs of a tree: hidden by leaves in summer, the whole beauty of it in winter. */

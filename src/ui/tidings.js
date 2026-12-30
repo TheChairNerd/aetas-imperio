@@ -70,6 +70,7 @@ export function createTidings(S) {
         case 'drown': if (p >= 0 && seldom('d' + p, 20)) say(`People of ${nm(p)} are drowning`, { at, ic: 'anchor', p, bad: true, act: true }); break;
         case 'god': { const text = heavenly(e, nm(p)); if (text) say(text, { ic: e.what === 'strike' ? 'nuke' : 'scales', p: p >= 0 ? p : -1, at, big: true, bad: e.what === 'strike', ms: 7000, ui: 'bell' }); break; }
         case 'cheat': if (e.what === 'strike') say(e.type === 'nuke' ? `${nm(p)} calls down a nuke` : `${nm(p)} calls down a thermobaric bomb`, { ic: 'nuke', p, at, bad: true, big: true }); else say(`${nm(p)} used a code: ${e.what}${e.n ? ' ' + e.n : ''}`, { ic: 'star', p, ms: 3000 }); break;
+        case 'peace': say(e.secs === 60 && S.tick > 40 ? 'The truce ends in one minute' : `Truce: nobody can attack for the first ${Math.round(e.secs / 60)} minutes`, { big: true, ic: 'dove', ui: 'bell' }); break;
         case 'truce': say('The truce is over', { big: true, bad: true, ic: 'sword', ui: 'bell' }); break;
         case 'freezing': say('Winter in ten seconds', { ic: 'winter' }); break;
         case 'freeze': say('The rivers are frozen: troops can cross', { ic: 'winter' }); break;

@@ -8,6 +8,7 @@ import { T } from '../sim/map.js';
 import { TEX, GROUND, exactly } from './textures.js';
 import { WATER, MIRROR } from './water.js';
 import { earthen } from './paint.js';
+import { plainly, tone } from './plain.js';
 export const SIDE = 12;
 /** The rock of a land: two colours its layers change between (around middle grey), and how much grows on it. */
 export const ROCKS = { '': [[1.00, 0.96, 0.87], [0.74, 0.69, 0.61], 0.55], south: [[1.08, 1.00, 0.86], [0.84, 0.73, 0.58], 0.45], desert: [[1.20, 0.97, 0.74], [0.90, 0.66, 0.46], 0.0], steppe: [[1.08, 0.93, 0.72], [0.82, 0.65, 0.47], 0.35], jungle: [[0.80, 0.79, 0.71], [0.56, 0.56, 0.49], 1.0], tropic: [[0.90, 0.88, 0.80], [0.60, 0.59, 0.53], 0.95], marsh: [[0.78, 0.76, 0.68], [0.56, 0.55, 0.47], 0.85], north: [[0.92, 0.93, 0.94], [0.66, 0.67, 0.69], 0.5] };
@@ -40,7 +41,7 @@ function material(C, air, paint, fine) {
 
 /** H: the heights of the ground. */
 export function createCliffs(group, S, C, H, Q, paint) {
-  const N = S.N, e = Q.flat ? 0.5 : { low: 0.34, mid: 0.24, high: 0.172 }[Q.level] || 0.24, ez = e * 0.9, rock = (x, y) => (S.terrain[clamp(y, 0, N - 1) * N + clamp(x, 0, N - 1)] === T.ROCK ? 1 : 0), mat = material(C, S.air || '', paint, Q.fine), across = Math.ceil(N / SIDE), parts = new Map(), lifted = !!S.lift;
+  const N = S.N, e = Q.flat ? 0.5 : { low: 0.34, mid: 0.24, high: 0.172 }[Q.level] || 0.24, ez = e * 0.9, rock = (x, y) => (S.terrain[clamp(y, 0, N - 1) * N + clamp(x, 0, N - 1)] === T.ROCK ? 1 : 0), mat = Q.plain ? plainly(C, new THREE.MeshStandardNodeMaterial(), tone('cliff'), normalWorldGeometry) : material(C, S.air || '', paint, Q.fine), across = Math.ceil(N / SIDE), parts = new Map(), lifted = !!S.lift;
   // The map, softened: 1 in the middle of a wide field of rock, a half at its edge.
   const spline = (t) => [(1 - t) ** 3 / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (-3 * t * t * t + 3 * t * t + 3 * t + 1) / 6, t * t * t / 6];
   const inside = (x, y) => { const u = x - 0.5, v = y - 0.5, i = Math.floor(u), j = Math.floor(v), a = spline(u - i), b = spline(v - j); let s = 0; for (let q = 0; q < 4; q++) for (let p = 0; p < 4; p++) if (rock(i + p - 1, j + q - 1)) s += a[p] * b[q]; return s; }, broad = (x, y) => { let s = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) s += rock(x + i, y + j); return s / 25; }, wide = (x, y) => { const i = Math.floor(x - 0.5), j = Math.floor(y - 0.5), u = x - 0.5 - i, v = y - 0.5 - j; return (broad(i, j) * (1 - u) + broad(i + 1, j) * u) * (1 - v) + (broad(i, j + 1) * (1 - u) + broad(i + 1, j + 1) * u) * v; };

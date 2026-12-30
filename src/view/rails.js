@@ -114,7 +114,7 @@ export function createRails({ scene, S, C, Q, land, fx, me = 0, seen }) {
       const now = (S.lines || []).map((l) => l.id + (l.cut ? '-' : '+') + l.way.length + '.' + l.way[1] + Math.max(S.players[l.p].charter, S.players[l.q].charter)).join(); if (now !== sign || land.turn !== ground) { sign = now; ground = land.turn; fresh = true; } if (fresh) redraw(); run(dt, alpha);
     },
     /** The land has been shaped anew. */
-    resettle() { fresh = true; },
+    resettle() { fresh = true; }, /** To an earlier moment: what lies there then shows itself again. */ forget() { known.clear(); fresh = true; },
     dispose() { for (const h of heaps.values()) if (h.mesh) scene.remove(h.mesh); heaps.clear(); },
   };
 }

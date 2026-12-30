@@ -121,3 +121,5 @@ ES
 {}?own={}
 Answer with the JSON document only.
 (ask me what I want to play)
+MB
+KB

@@ -9,7 +9,7 @@ import { stat, soldier, score, BLESSED } from '../sim/sim.js';
 import { yearAt } from '../sim/modes.js';
 import { lineName, NUKES } from '../sim/state.js';
 import { TECH_ICON, nameOf, doing } from './words.js';
-import { seasonRing, seasonsOf, createChart } from './parts.js';
+import { seasonRing, seasonsOf, createChart, peaceText } from './parts.js';
 import { tagOf } from './afk.js';
 import { K } from '../sim/map.js';
 import { me, save } from '../store.js';
@@ -51,7 +51,7 @@ export function createWatch({ root, S, view, g, pictures, sound, link = {}, side
     for (const l of sides.values()) { if (many) list.append(el('div.side-of', 'Side ' + ++k)); for (const p of l) { const age = el('i.age', ''), [folkE, folk] = cell('folk', 'People and room for them'), [menE, men] = cell('sword', 'Soldiers'), [topE, points] = cell('trophy', 'Score'), goods = RES.map((r) => cell(r, r[0].toUpperCase() + r.slice(1))), mark = el('i.byname'), rated = el('b.grade'), owed = el('small.owes', { title: 'Debt' }), name = el('b.nm', p.name, mark), row = click(el('button.one', { title: 'See with their eyes' }, el('span.dot', { style: { background: css(p.id) } }), name, age, el('span.nums', topE, folkE, menE, S.rule.credit ? el('span.credit', rated, owed) : ''), el('span.nums.goods', goods.map(([e]) => e))), () => { if (side < 0) through(lens === p.id ? -1 : p.id); else if (p.team === side) visit(p.id); if (phone) showList(false); }); if (side >= 0 && p.team !== side) row.classList.add('veiled'); list.append(row); rows.set(p.id, { p, rated, owed, mark, row, age, folk, men, points, goods: goods.map(([, b]) => b) }); } } }
   /** p: whose eyes to see with, or -1 for everything. */
   const visit = (p) => { const h = S.ents.find((e) => e.p === p && e.type === 'hall' && e.hp > 0) || S.ents.find((e) => e.p === p && e.hp > 0); if (h) g.eye.glide(h.x, h.y + 1); };
-  function through(p) { if (side >= 0) { all.style.display = 'none'; return; } lens = p; view.through(p); all.classList.toggle('on', p < 0); for (const [i, r] of rows) r.row.classList.toggle('on', i === p); if (p >= 0) visit(p); mapClock = 1; }
+  function through(p) { if (side >= 0) { all.style.display = 'none'; return; } lens = p; view.through(p); /* a recording shows what they saw themselves (replay.js) */ const taken = g.reel?.follow(p); all.classList.toggle('on', p < 0); for (const [i, r] of rows) r.row.classList.toggle('on', i === p); if (p >= 0 && !taken) visit(p); mapClock = 1; }
   function showList(on) { shown = on; list.style.display = on ? '' : 'none'; listB.classList.toggle('on', on); if (on && mapOpen) showMap(false); if (on && phone) steer(false); }
   function count() { const men = new Map(); for (const e of S.ents) if (e.unit && e.p >= 0 && e.hp > 0 && soldier(e)) men.set(e.p, (men.get(e.p) || 0) + 1); for (const { p, rated, owed, mark, row, age, folk, men: m, points, goods } of rows.values()) { row.classList.toggle('gone', !p.alive); if (S.rule.credit) { rated.className = ['grade', p.economy].join(' '); rated.textContent = STATES[p.economy].rating; rated.title = STATES[p.economy].name; const { debt } = health(S, p.id); owed.textContent = debt ? `−${short(debt)}` : ''; rated.style.display = owed.style.display = p.alive ? '' : 'none'; } const tag = tagOf(p); if (mark.dataset.tag !== tag) { mark.dataset.tag = tag; mark.textContent = tag; mark.style.display = tag ? '' : 'none'; mark.classList.toggle('off', !!p.afk); } age.textContent = p.alive ? ROMAN[p.charter] : 'out'; age.title = p.alive ? CHARTERS[p.charter].name + (p.charter > 4 && p.line ? ', ' + lineName(p.line, p.charter) : '') : 'This realm has fallen'; folk.textContent = `${p.pop}/${p.cap}`; m.textContent = men.get(p.id) || 0; points.textContent = score(S, p.id); goods.forEach((b, i) => { b.textContent = short(p.res[i]); }); } }
 
@@ -77,7 +77,7 @@ export function createWatch({ root, S, view, g, pictures, sound, link = {}, side
     for (const e of events) if (e.k === 'chime' && (side < 0 || e.all || S.players[e.p].team === side)) { chimes.add(e); say(e.all ? `${nm(e.p)} marks a place for everybody` : `${nm(e.p)} marks a place for their allies`, { at: { x: e.x, y: e.y }, ic: 'chime', p: e.p }); }
     for (const m of hear(events)) {
       if (side >= 0 && m.at && S.players[m.p]?.team !== side && !view.seen(m.at.x, m.at.y)) continue; /* news from where nobody of the side is */
-      if (m.at && m.act) { map.pings.push({ ...m.at, at: performance.now(), c: m.p >= 0 ? css(m.p) : '#ffe08a' }); if (me.follow) { const t = performance.now(); if (t - touched > 5000 && t - went > (m.big ? 4000 : 9000)) { went = t; g.eye.glide(m.at.x, m.at.y); } } }
+      if (m.at && m.act) { map.pings.push({ ...m.at, at: performance.now(), c: m.p >= 0 ? css(m.p) : '#ffe08a' }); if (me.follow && !g.reel?.following) { const t = performance.now(); if (t - touched > 5000 && t - went > (m.big ? 4000 : 9000)) { went = t; g.eye.glide(m.at.x, m.at.y); } } }
       if (level() === 'none' || (level() === 'big' && !m.big)) continue; say(m.text, m); if (m.ui) sound?.ui(m.ui);
     }
   }
@@ -92,7 +92,7 @@ export function createWatch({ root, S, view, g, pictures, sound, link = {}, side
   /** A Wonder, the relics or the Long Fire: who wins when nobody does anything, and when. */
   function ending() {
     const side = (t) => S.players.filter((q) => q.team === t).map((q) => q.name).join(' + '), w = S.ents.filter((e) => e.type === 'beacon' && e.done && e.hp > 0).sort((a, b) => a.lit - b.lit)[0], last = S.players.filter((q) => q.alive && q.last).sort((a, b) => a.last.left - b.last.left)[0]; if (S.over) return ''; if (last) return `${nm(last.id)} falls in ${mmss(last.last.left)}`; if (w) return `Wonder of ${nm(w.p)}: ${mmss(Math.max(0, S.cal.year - (S.tick - w.lit)) / TPS)}`; if (S.blessed) return `Relics of ${side(S.blessed.team)}: ${mmss(Math.max(0, S.cal.year * BLESSED - (S.tick - S.blessed.at)) / TPS)}`;
-    if (S.rule.hold) { const [t, v] = Object.entries(S.hold).sort((a, b) => b[1] - a[1])[0] || []; if (v) return `The fire of ${side(+t)}: ${mmss(Math.max(0, S.rule.hold - v))}`; } return S.truce ? `Truce · ${mmss((S.cal.year - S.tick % S.cal.year) / TPS)}` : '';
+    if (S.rule.hold) { const [t, v] = Object.entries(S.hold).sort((a, b) => b[1] - a[1])[0] || []; if (v) return `The fire of ${side(+t)}: ${mmss(Math.max(0, S.rule.hold - v))}`; } return S.truce ? peaceText(S) : '';
   }
   /** Puts every button where this screen wants it. */
   function arrange() {
@@ -101,7 +101,7 @@ export function createWatch({ root, S, view, g, pictures, sound, link = {}, side
   }
   const world = document.getElementById('world'), touchLand = () => { touched = performance.now(); if (!phone) return; if (mapOpen) showMap(false); if (shown) showList(false); if (helm.isOpen) steer(false); }; world?.addEventListener('pointerdown', touchLand); world?.addEventListener('wheel', touchLand, { passive: true }); small.addEventListener('change', arrange); stands.addEventListener('change', arrange); arrange(); through(-1); count();
   return {
-    update, told, say, through, chimes, el: live, get lens() { return lens; },
+    update, told, say, through, chimes, el: live, /** What this player saw is in the recording. */ traced(p) { const r = rows.get(p)?.row; if (r && !r.classList.contains('traced')) { r.classList.add('traced'); r.querySelector('.nm').append(icon('eye')); r.title = 'See what they saw'; } }, get lens() { return lens; },
     /** Number keys look through a player's eyes, 0 or E sees everything, Tab opens the list. */
     key(e) { const k = e.key.toLowerCase(), n = +e.key; if (k === '0' || k === 'e') { through(-1); return true; } if (n >= 1 && n <= S.players.length) { through(lens === n - 1 ? -1 : n - 1); return true; } if (e.key === 'Tab') { showList(!shown); return true; } if (k === 'm' && phone) { showMap(!mapOpen); return true; } return false; },
     dispose() { kind?.end(); dress.end(); live.remove(); small.removeEventListener('change', arrange); stands.removeEventListener('change', arrange); world?.removeEventListener('pointerdown', touchLand); world?.removeEventListener('wheel', touchLand); },

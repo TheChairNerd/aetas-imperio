@@ -35,6 +35,8 @@ function guess(doc) {
   for (const b of doc.screen?.buttons || []) if (!b.do.some((a) => a.do === 'fall' && OURS.includes(a.who))) add({ do: 'press', of: b.id }); if (JSON.stringify(doc).includes('"horde"') && ![...out.values()].some((g) => ['hold', 'fight', 'storm'].includes(g.do))) add({ do: 'guard', weight: 2 }); return [...out.values()];
 }
 
+/** Whether a type leaves everything as it is in any conquest that has to do with winning: then the computers play it like one. */
+export const plain = (doc) => !doc.ai && !doc.win && !doc.lose && !doc.end && !doc.rules && !doc.places && !doc.counters && !doc.screen?.buttons && doc.usual.includes('halls');
 /** What matters to one computer player at this moment. L: what its strength allows. */
 export function plan(S, P, M, L) {
   recount(S); const doc = S.rule.own, st = doc.ai?.style || {}, goals = goalsOf(doc).filter((g) => !g.if || g.if.every((c) => holds(S, c, P.id, HANDS, null, true))), of = (...k) => goals.filter((g) => k.includes(g.do) && (g.weight ?? 1) > 0), want = [0, 0, 0, 0], keep = [0, 0, 0, 0], late = S.tick > 9000 || P.folk >= L.folk * 0.7;

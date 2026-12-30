@@ -262,7 +262,7 @@ An empty list `[]` switches all of them off. Then `win` or `end` has to end the 
 
 ## 12. Signs
 
-`icon` is one of: grain, timber, stone, silver, folk, sword, shield, lasso, idle, army, home, menu, chat, mic, micoff, march, advance, hold, stop, back, rally, raze, build, ok, no, again, undo, redo, spring, summer, autumn, winter, cold, chime, bell, star, eye, clock, heart, scales, plus, minus, arrow, left, right, down, dice, gear, pause, play, copy, full, gold, sack, horse, coat, arrows, boot, wheel, fish, anchor, book, target, brick, turret, fire, pick, compass, dove, patrol, guard, getin, getout, gift, trophy, skull, formline, formblock, formloose, formwings, music, musicoff, rail, lift, land, move, graph, dive, bunker, surface, nuke, up, hand, ground, hills, drop, tree, bench, bin, brush, flag, crown, hill, bolt, tower, food, wood.
+`icon` is one of: grain, timber, stone, silver, folk, sword, shield, lasso, idle, army, home, menu, chat, mic, micoff, march, advance, hold, stop, back, rally, raze, build, ok, no, again, undo, redo, spring, summer, autumn, winter, cold, chime, bell, star, eye, clock, heart, scales, plus, minus, arrow, left, right, down, dice, gear, pause, play, copy, full, gold, sack, horse, coat, arrows, boot, wheel, fish, anchor, book, target, brick, turret, fire, pick, compass, dove, patrol, guard, getin, getout, gift, trophy, skull, formline, formblock, formloose, formwings, music, musicoff, rail, lift, land, move, graph, dive, bunker, surface, nuke, film, mouse, up, hand, ground, hills, drop, tree, bench, bin, brush, flag, crown, hill, bolt, tower, food, wood.
 
 ## 13. Buttons on the screen
 

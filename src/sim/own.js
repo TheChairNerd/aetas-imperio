@@ -273,7 +273,7 @@ function perform(S, a, me, act, rival, here) {
     case 'heal': for (const P of us()) for (const e of S.ents) if (e.p === P.id && e.hp > 0 && (e.unit || e.done) && fits(a.of, e.type)) { const m = act.stat(S, P.id, e.type).hp; e.hp = Math.min(m, Math.max(1, e.hp + m * (a.part ?? 1))); } break;
     case 'strike': { const at = spot(S, a.at || 'foe', me, here, act); if (at) act.smite(S, me >= 0 ? me : -1, { type: a.kind || 'thermo', x: Math.min(S.N - 1, at.x), y: Math.min(S.N - 1, at.y) }); break; }
     case 'reveal': for (const P of us()) if (P.id >= 0) O.show[P.id] = Math.max(O.show[P.id], S.tick + a.secs * TPS); break;
-    case 'truce': if (a.on !== S.truce) { S.truce = a.on; O.calm = a.on ? 1e9 : 0; if (a.on) for (const e of S.ents) if (e.unit && (e.order.k === 'attack' || e.order.k === 'shell')) { e.order = { k: 'idle' }; e.queue.length = 0; } S.events.push({ k: a.on ? 'calm' : 'truce' }); } break;
+    case 'truce': if (a.on !== S.truce) { S.peace = 0; S.truce = a.on; O.calm = a.on ? 1e9 : 0; if (a.on) for (const e of S.ents) if (e.unit && (e.order.k === 'attack' || e.order.k === 'shell')) { e.order = { k: 'idle' }; e.queue.length = 0; } S.events.push({ k: a.on ? 'calm' : 'truce' }); } break;
     case 'ban': case 'allow': for (const P of us()) if (P.id >= 0) for (const k of kept(a.of)) { if (a.do === 'ban') { O.ban[P.id][k] = 1; delete O.may[P.id][k]; } else { O.may[P.id][k] = 1; delete O.ban[P.id][k]; } } break;
     case 'fall': for (const P of us()) if (P.id >= 0) act.fall(S, P, 'own'); break;
     case 'win': { const P = us()[0]; if (P && !S.over) over(S, P.team, a.how); break; }

@@ -46,9 +46,11 @@ only a look so far; the rules know nothing of politics yet.
 
 ## Kinds of game, kinds of land
 
-Eight kinds of game (`src/sim/modes.js`): Conquest, The Long Fire, Great Winter, Truce till the Thaw, Quick March, Guard the King, Full Stores, Boom and Bust.
+Seven kinds of game (`src/sim/modes.js`): Conquest, The Long Fire, Great Winter, Truce till the Thaw, Quick March, Guard the King, Full Stores. Boom and Bust was the eighth; since update 51 it is a game type (`rules/types/boom-and-bust.json`), the first of the list. The mode `credit` stays in the code so that old matches, pictures and codes still open.
 
-**Boom and Bust** (`src/sim/credit.js`, `src/ui/ledger.js`; made by dolarsabroso): any two realms, friends or foes, can agree on a loan of gold with interest and a number of seasons. An offer needs a
+**The computer players** (`src/sim/ai.js`, their numbers in `src/sim/temper.js`) have a level and a temper. Levels: Beginner (at the door after about 12 to 15 minutes, never with many more soldiers than its rival, goes home again), Gentle (after 10), Steady, Fierce, Ruthless. Tempers: Commander, Raider, Builder, Merchant, Scholar, Avenger, or by chance (drawn from the seed, the same on every device). None gets free goods or works faster. A seat without a temper is a Commander, as everybody was before. The first table on a new device has a Beginner. `node tools/ladder.mjs normal hard`, `… normal:commander normal:raider` measures them against each other.
+
+**Boom and Bust** (`src/sim/credit.js`, `src/ui/ledger.js`; made by dolarsabroso; any type can switch loans on with `economy.credit`): any two realms, friends or foes, can agree on a loan of gold with interest and a number of seasons. An offer needs a
 Market, goes to one realm or to the open market, and stands for a minute; the average of the last five deals is the market interest rate. Every season the debtor pays the interest and an equal part of the
 rest. What is missing stays on the bill. Each realm one has an honoured deal with takes a quarter off the market's fee, up to three. Economies are judged every half minute: Super Economy (people bring in
 10 % more), Healthy, Leveraged, Debt Crisis, Fiscal Bomb (10 % less). A debt ends when either realm falls. The other kinds of game know nothing of this, and show no button for it.
@@ -94,8 +96,37 @@ is just there is lost; it runs again 25 seconds after the repair. Computers buil
 one goes and the step doubles, so a match of any length stays below 128. New ages, Wonders, missiles, revolutions and falls are kept with their time. `src/ui/graph.js` draws them at the end of a match and,
 for spectators, at any time from the menu. While a friend of a fallen player still fights, that player sees of the other side only the score. `test/graph.test.js`.
 
-**Recordings** are not kept yet. The host's log of orders is one already: the setup and the orders of the people are enough to play a match again, the computers think the same thoughts. Measured: two hours with
-sixteen players at 23 orders a minute each take 2.3 MB as JSON and 157 KB squeezed; with random orders, which squeeze badly, 15 a minute take 0.7 to 0.8 MB, 30 take 1.3 to 1.6 MB, 60 take 2.5 to 3.2 MB. A recording plays only in a game with the same rules (`__RULES__`).
+**Recordings** (update 52). Every match is recorded on the device where it is played or watched, unless somebody turns that off (`tapes` in `src/store.js`). A recording holds no pictures: the setup, the orders turn by
+turn, and for every person a track of where they looked, where their pointer was, what it pressed and whom they had chosen, ten times a second (`src/net/tape.js`). The simulation makes the same match out of it again, so a recording plays only in a game with the same rules (`__RULES__`).
+
+| Part | Where |
+|---|---|
+| What a recording is made of, as a file (`.aetas`) and back; a stranger's file is looked at closely (`sound`) | `src/net/tape.js` |
+| Writes it down while the match runs, half a minute at a time; goes on after the page was loaded anew | `src/net/record.js`, `src/ui/trace.js` |
+| Keeps it on the device (IndexedDB), for five days, or for good with a star | `src/net/shelf.js` |
+| Hands out the recorded turns at any speed and from any moment; a helper beside the page plays ahead and keeps a picture every minute | `src/net/reel.js`, `src/net/ahead.js` |
+| The bar with the time, everybody's eyes and pointers | `src/ui/replay.js`, `eye.mimic` in `src/view/stage.js` |
+| The list, on the first page: those of this device, those of everybody, those with a star | `src/ui/tapes.js` |
+| Those of everybody: brings one there, fetches one | `src/net/gallery.js`, `server/films.js` |
+
+At a table every device writes its own track and hands it to the referee piece by piece. Nobody gets any of it while the match is on, or it would show where the others look. When the match is over, every device asks once for the
+tracks of the others and for the turns it has missed (`reel`, `reels` in `server/referee.js`), so that everybody ends with the same recording. If the referee goes away in the middle, the devices hand their pieces to the next one.
+
+To go back in time the view has to forget: felled trees stand again (`nature.grow`), buildings are put up anew and the ground loses its tracks (`land.untread`). The exact pictures are taken only at turns that carry `look`, because there all
+devices forget the ways they remember; alone, the recorder adds one every 200 turns.
+
+**Those of everybody.** A match that was played on the internet goes to the meeting place when it is over: the keeper of the table brings it, the others look half a minute later whether that was done. It lies in a private bucket under `reels/`,
+which the bucket itself empties after five days. In the admin console whoever runs the place can give it a star: then the file moves to `kept/`, where nothing expires. Without its star again it has the rest of its five days, at least one.
+A recording that was deleted there is not taken a second time. Everybody can watch them, as they could watch the match itself; no chat and no voices are in it. `?film=<word>` opens one.
+
+An old recording needs the old game. The build writes the page a second time as `at-<rules>.html`; old pages and their files stay on the website, so a recording from an older version opens there.
+
+Measured: a restless pointer and view take 50 to 90 KB for a player and hour. Four people for an hour: 0.3 MB. Sixteen for two hours: up to 3 MB, of which the orders are 157 KB (23 a minute for each).
+
+## A truce at the beginning
+
+`truce` in the setup, in seconds (update 52): so long nobody can attack anybody, as in Truce till the Thaw, but with every kind of game. The table offers 5 to 45 minutes next to the age in which the match begins. The dial counts down, and
+the last minute is announced.
 
 ## Submarines, bombers and missiles
 

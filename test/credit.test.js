@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest'; import fs from 'node:fs';
 import { createSim, step, apply, addBuilding, fingerprint } from '../src/sim/sim.js';
 import { health, dueOf, totalOf, marketRate, partners, feeFor, workOf, STATES, LOAN } from '../src/sim/credit.js';
 import { pack, unpack } from '../src/net/snap.js';
@@ -9,6 +9,10 @@ const run = (S, n) => { for (let i = 0; i < n; i++) step(S); return S; }, gold =
 const lend = (S, more = {}) => { expect(apply(S, { p: 0, k: 'lend', to: 1, n: 400, rate: 10, terms: 4, ...more })).toBe(true); expect(apply(S, { p: 1, k: 'answer', id: S.offers[0].id, yes: true })).toBe(true); return S.loans[0]; };
 
 describe('credit', () => {
+  it('is the same game now that it is a game type of its own, and matches from before still open', () => {
+    const own = JSON.parse(fs.readFileSync(new URL('../rules/types/boom-and-bust.json', import.meta.url), 'utf8')), players = ['meshet', 'oyuun', 'hallin'].map((realm) => ({ realm, ai: 'normal' })), look = (o) => { const S = createSim({ seed: 7, players, ...o }), out = []; for (let i = 0; i < 9; i++) { run(S, 1000); out.push([S.players.map((P) => [P.pop, P.charter, P.res.map(Math.round), P.income, P.economy]), S.loans.length, S.offers.length, S.ents.length]); } return [S, out]; };
+    const [A, a] = look({ mode: 'credit' }), [, b] = look({ mode: 'conquest', own }); expect(b).toEqual(a); const old = unpack(pack(A), { seed: 7, players, mode: 'credit' }); expect(fingerprint(old)).toBe(fingerprint(A)); expect(old.rule.credit).toBe(true);
+  }, 90000);
   it('moves the gold when both agree, and pays it back with interest', () => {
     const S = start(), l = lend(S); expect(gold(S)).toEqual([600, 1400, 1000]); expect(dueOf(l)).toBe(140); run(S, SEASON - 2); expect(gold(S)[0]).toBe(600); run(S, 4); expect(gold(S)).toEqual([740, 1260, 1000]); expect([l.owed, l.left]).toEqual([300, 3]);
     run(S, SEASON * 3); expect(S.loans).toEqual([]); expect(gold(S)).toEqual([1100, 900, 1000]);

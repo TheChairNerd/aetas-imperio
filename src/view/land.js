@@ -1,6 +1,6 @@
 // The ground, the water and its ice, the woods, berries and ore.
 import * as THREE from 'three/webgpu';
-import { Fn, Discard, uniform, length, texture, positionWorld, normalLocal, normalWorld, normalWorldGeometry, cameraPosition, transformNormalToView, vec2, vec3, vec4, float, dFdx, dFdy, mix, smoothstep, step, abs, max, min, clamp, floor, fract, fwidth } from 'three/tsl';
+import { Fn, Discard, uniform, length, texture, positionWorld, normalLocal, normalWorld, normalWorldGeometry, cameraPosition, transformNormalToView, vec2, vec3, vec4, float, dFdx, dFdy, mix, smoothstep, step, abs, max, min, clamp, floor, fract, fwidth, varying } from 'three/tsl';
 import { T, abyss, K } from '../sim/map.js';
 import { TEX, GROUND, bookOf, exactly } from './textures.js';
 import { tame } from './shared.js';
@@ -11,6 +11,7 @@ import { createWater, coastOf, sunken, WATER } from './water.js';
 import { createPaint, earthen } from './paint.js';
 import { createStrata } from './strata.js';
 import { groundPicture, daylight, outward, PAINTED } from './flat.js';
+import { plainly, tone, feel } from './plain.js';
 export { WATER };
 /** What the air does to the ground: turf (a colour laid over it), dry (how much is withered), sand, tall (how thick the grass stands). */
 export const AIR = {
@@ -58,9 +59,9 @@ function baldness(N) {
 }
 /** pits: whether the ground can be cut open, for buildings that go under it. */
 export function createLand(scene, S, C, Q, edit = false, pits = !!S.pits) {
-  const { N } = S, { U, n, shade, snowed } = C, H = relief(S), paint = createPaint(S), group = new THREE.Group(), /* the ground as one picture; the editor paints too much for that */ above = Q.flat && !edit ? groundPicture(N) : null; scene.add(group);
+  const { N } = S, { U, n, shade, snowed } = C, H = relief(S), paint = createPaint(S), group = new THREE.Group(), /* the ground as one picture; the editor paints too much for that */ above = Q.flat && !Q.plain && !edit ? groundPicture(N) : null; scene.add(group);
   // Which ground lies where. ground: r = sand and shallows, g = rock, b = meadow, a = trodden earth. wild: r = woodland floor, g = shade at the foot of buildings, b = marsh, a = what the streets are made of (0 earth, then a quarter for each age from the fifth).
-  const map = (data) => { const m = new THREE.DataTexture(data, N, N); m.magFilter = m.minFilter = THREE.LinearFilter; m.needsUpdate = true; return m; }, mark = new Uint8Array(N * N * 4), soft = new Uint8Array(N * N * 4), ground = map(mark), wild = map(soft), W = N + 1, half = new Uint16Array(W * W);
+  const map = (data) => { const m = new THREE.DataTexture(data, N, N); m.magFilter = m.minFilter = THREE.LinearFilter; m.needsUpdate = true; return m; }, ever = [], mark = new Uint8Array(N * N * 4), soft = new Uint8Array(N * N * 4), ground = map(mark), wild = map(soft), W = N + 1, half = new Uint16Array(W * W);
   const stain = (i) => { const t = S.terrain[i]; mark[i * 4] = t === T.SAND ? 200 : t === T.RIVER || abyss(t) || t === T.FORD || t === T.REEDS ? 255 : 0; mark[i * 4 + 1] = t === T.ROCK ? 255 : 0; mark[i * 4 + 2] = t === T.MEADOW ? 255 : t === T.FORD ? 128 : 0; let trees = 0; const x = i % N, y = (i - x) / N; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = x + a, v = y + b; if (u >= 0 && v >= 0 && u < N && v < N && S.nodeK[v * N + u] === K.TREE) trees += a || b ? 1 : 2; } soft[i * 4] = Math.min(255, trees * 34); soft[i * 4 + 2] = t === T.MARSH ? 255 : t === T.REEDS ? 142 : 0; }; for (let i = 0; i < N * N; i++) stain(i);
   for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) half[y * W + x] = THREE.DataUtils.toHalfFloat(H.at(x, y)); const high = new THREE.DataTexture(half, W, W, THREE.RedFormat, THREE.HalfFloatType); high.magFilter = high.minFilter = THREE.LinearFilter; high.needsUpdate = true; ground.needsUpdate = wild.needsUpdate = true;
 
@@ -97,6 +98,11 @@ export function createLand(scene, S, C, Q, edit = false, pits = !!S.pits) {
     let k = mix(veg, kind([0.3217, 0.2277, 0.135], paint.air.dust), at(E.mark.r, 0.34, 0.70).mul(0.9)); k = mix(k, kind([0.2959, 0.2373, 0.1768], paint.air.stone), at(E.mark.g, 0.40, 0.70).mul(0.85)); k = mix(k, kind([0.1532, 0.0942, 0.0401]), at(w.r, 0.28, 0.66).mul(0.8)); k = mix(k, sandC, at(g.r, 0.42, 0.62)); k = mix(k, kind([0.07, 0.095, 0.03]), at(w.b, 0.30, 0.65).mul(0.9)); k = mix(k, way, mix(at(g.a, 0.42, 0.7), smoothstep(0.49, 0.53, g.a), paved)); k = mix(k, stoneC, max(at(g.g, 0.52, 0.74), smoothstep(0.88, 0.74, normalWorldGeometry.y)));
     k = k.mul(tone).mul(w.g.mul(0.62).oneMinus()).mul(mix(vec3(1), vec3(0.26, 0.56, 0.54), smoothstep(WATER, WATER - 0.6, positionWorld.y))); const painted = snowed(k, float(1).sub(under), 0.3).mul(mix(float(1), mid.a.mul(0.62).add(g.b.mul(0.10)).add(0.68), U.snow)); mat.colorNode = shade(painted, false); mat.normalNode = null; mat.roughnessNode = null;
     if (above) { drawn = new THREE.MeshBasicNodeMaterial(); drawn.raw = true; drawn.colorNode = painted.max(0).sqrt(); mat.colorNode = shade(above.at(p).mul(mix(blades, float(1), U.snow.mul(0.8))), false); mat.daylight = daylight(outward); }
+  }
+  // The plain picture: which ground it is, and nothing else. What is lower than the water shows only at its edge.
+  if (Q.plain) {
+    const is = (v, a) => step(a, v), wear2 = mix(tone('path'), tone('street'), is(era, 0.5)); let k = mix(tone('grass'), tone('meadow'), is(g.b, 0.5)); k = mix(k, tone('wood'), is(w.r, 0.44)); k = mix(k, tone('sand'), is(g.r, 0.5)); k = mix(k, tone('marsh'), is(w.b, 0.5)); k = mix(k, wear2, is(g.a, 0.52)); k = mix(k, tone('rock'), is(g.g, 0.6));
+    k = mix(k, tone('snow'), U.snow.mul(0.85)); const N1 = varying(outward), slope = N1.x.mul(-0.55).add(N1.z.mul(0.36)).add(N1.y.oneMinus().mul(-0.6)).mul(feel('relief')).add(1); plainly(C, mat, k.mul(slope), null, false);
   }
   // Shafts under bunkers: a map in eighths of a tile of where there is no ground. The simplest graphics look at it only when there is a shaft.
   const holes = pits ? new THREE.DataTexture(new Uint8Array(N * N * 64), N * 8, N * 8, THREE.RedFormat) : null; if (holes) { holes.magFilter = holes.minFilter = THREE.NearestFilter; holes.unpackAlignment = 1; holes.needsUpdate = true; const was = mat.colorNode; cut = () => { cut = null; mat.colorNode = Fn(() => { Discard(texture(holes, p.div(N)).r.greaterThan(0.5)); return was; })(); mat.needsUpdate = true; }; if (!Q.flat) cut(); }
@@ -135,6 +141,8 @@ export function createLand(scene, S, C, Q, edit = false, pits = !!S.pits) {
     /** Under a deck that stands in the water: no reeds, no bushes and no grass that would grow through its boards, only the sand of the beach. The ground beside it stays as it was, and so does the shore when it is gone (on = false). */
     deck(x, y, w, on = true) { if (on) nature.clear(x, y, w); for (let j = Math.max(0, y); j < Math.min(N, y + w); j++) for (let i = Math.max(0, x); i < Math.min(N, x + w); i++) { const q = j * N + i, k = q * 4; if (on) { if (mark[k] > 150 || decks.has(q)) continue; decks.set(q, [mark[k], mark[k + 2]]); mark[k] = 200; mark[k + 2] = 0; } else if (decks.has(q)) { [mark[k], mark[k + 2]] = decks.get(q); decks.delete(q); } } ground.needsUpdate = true; above?.stale(x, y, x + w, y + w); },
     /** Trodden earth under and around a building, and the shade it stands in; from the steam age on it is paved. */
+    /** A recording goes back: the ground is as if nobody had ever walked on it. Whatever stands there treads it again; what always lay there does it at once. */
+    untread() { for (let k = 0; k < mark.length; k += 4) mark[k + 3] = soft[k + 1] = soft[k + 3] = 0; ground.needsUpdate = wild.needsUpdate = true; above?.stale(); for (const a of ever) this.tread(...a); }, /** For good: also when a recording goes back. */ wear(...a) { ever.push(a); this.tread(...a); },
     tread(x, y, w, amount = 1, age = 1) { const kind = age > 4 && amount > 0.9 ? (age - 4) * 63 : 0; nature.clear(kind ? x - 1 : x, kind ? y - 1 : y, kind ? w + 2 : w); if (kind) lead(x - 3, y - 3, x + w + 3, y + w + 3, kind); for (let j = Math.floor(y - 2); j <= y + w + 1; j++) for (let i = Math.floor(x - 2); i <= x + w + 1; i++) { if (i < 0 || j < 0 || i >= N || j >= N || sunk(j * N + i)) continue; const inside = i >= x && j >= y && i < x + w && j < y + w, near = i >= x - 1 && j >= y - 1 && i < x + w + 1 && j < y + w + 1, k = (j * N + i) * 4; if (near) mark[k + 3] = Math.max(mark[k + 3], (inside ? 235 : kind ? 205 : 120) * amount); soft[k + 1] = Math.min(255, Math.max(soft[k + 1], (inside ? 225 : near ? 95 : 0) * amount)); } ground.needsUpdate = wild.needsUpdate = true; above?.stale(x - 4, y - 4, x + w + 4, y + w + 4); },
   };
 }
@@ -160,14 +168,14 @@ function gardener(S, H, Q, paint) {
     goods(k) { const kind = pick(k), x = k % N, y = (k - x) / N, r = any(k), r2 = Math.abs(Math.sin(k * 39.425) * 24634.6345) % 1, px = x + 0.5 + (r - 0.5) * 0.2, py = y + 0.5 + (r2 - 0.5) * 0.2, w = 1.05 + r * 0.25, h = w * (0.92 + r2 * 0.2), z = H.at(px, py) - 0.04; stand(px, z, py, r2 * 6.283, w, h); return { kind, x: px, y: py, tree: kind === 1, turn: r2 * 6.283, piece: (kind === 6 ? 'gold' : 'stone') + (r < 0.5 ? 1 : 2) }; },
     /** What grows between: a bush, a fern, reeds, or nothing. */
     small(k) {
-      const x = k % N, y = (k - x) / N; if (x < 1 || y < 1 || x > N - 2 || y > N - 2) return null; const g = S.terrain[k], r = any(k, 91.7), wild = S.air === 'jungle' ? 5 : S.air === 'tropic' ? 3 : S.air === 'desert' ? 0.7 : 1; let name = null, near = 0; for (const [a, b] of FOUR) near += S.nodeK[(y + b) * N + x + a] === K.TREE;
+      if (Q.plain) return null;       const x = k % N, y = (k - x) / N; if (x < 1 || y < 1 || x > N - 2 || y > N - 2) return null; const g = S.terrain[k], r = any(k, 91.7), wild = S.air === 'jungle' ? 5 : S.air === 'tropic' ? 3 : S.air === 'desert' ? 0.7 : 1; let name = null, near = 0; for (const [a, b] of FOUR) near += S.nodeK[(y + b) * N + x + a] === K.TREE;
       if (barren()) { if (g <= T.MEADOW || (g === T.SAND && shore(x, y).water < 0.6)) { if (S.nodeK[k] || S.flat) return null; let rock = 0; for (const [a, b] of FOUR) rock += T2(x + a, y + b) === T.ROCK; const n = dryPlant(S, x, y, [r / dens, any(k, 47.3), any(k, 13.1)], rock ? 0.22 : near ? 0.10 : g === T.MEADOW ? 0.03 : paint.at(x + 0.5, y + 0.5, 1) * 0.07 + paint.at(x + 0.5, y + 0.5, 3) * 0.02, (S.starts || []).some((s) => Math.hypot(s.x - x, s.y - y) < 10)); if (n) return lone(n, k, x + any(k, 21.7), y + any(k, 33.1)); if (g !== T.SAND) return null; } }
       if (g <= T.MEADOW) { if (S.nodeK[k] === K.TREE) { if (near < 4 && r < 0.55 * dens && S.air !== 'desert') name = 'fern'; } else if (!S.nodeK[k]) name = near && r < 0.20 * dens ? 'bush' : near && r < 0.45 * dens ? 'fern' : r > 1 - (0.004 + 0.022 * paint.at(x + 0.5, y + 0.5, 3) + 0.018 * paint.at(x + 0.5, y + 0.5, 1)) * dens * wild ? 'bush' : null; } else if (g === T.MARSH) { if (r < 0.34 * dens) name = 'reeds'; else if (r > 0.97) name = 'bush'; } else if (g === T.SAND || wet(x, y)) { let edge = 0; for (const [a, b] of FOUR) edge += wet(x + a, y + b); if ((g === T.SAND ? edge > 0 : edge < 4) && r < 0.38 * dens && any(Math.floor(x / 5) * 31 + Math.floor(y / 5) * 77, 3.7) < 0.55) name = 'reeds'; }
       if (!name || (S.flat && name === 'bush')) return null; const a = any(k, 47.3), b = any(k, 13.1), X = x + a, Z = y + b; if (name !== 'fern') { const w = 0.72 + ((a * 7.7) % 1) * 0.55; return { name: name === 'reeds' ? (b < 0.6 ? 'reed1' : 'reed2') : 'bush' + (1 + Math.floor(((a * 31.7) % 1) * 4)), x: X, y: Math.max(H.at(X, Z), WATER - 0.12) - 0.03, z: Z, w, h: w * (0.9 + b * 0.25), id: (a * 13.3) % 1, dense: name === 'bush' && near ? 0.25 : 0 }; } stand(X, Math.max(H.at(X, Z), WATER - 0.12) - 0.03, Z, b * 6.28, 0.7 + ((a * 7.7) % 1) * 0.6); return name;
     },
     /** What stands in a marsh of reeds: thick beds of them, with winding lanes of open water between. */
     reeds(k) {
-      const x = k % N, y = (k - x) / N, lane = Math.sin(x * 0.62 + Math.sin(y * 0.41) * 2.1) + Math.sin(y * 0.57 + Math.sin(x * 0.35) * 2.3), many = lane > 0.95 ? 0 : lane > 0.35 ? 1 : 2 + (any(k, 5.7) < 0.5), out = []; if (S.flat) return out;
+      const x = k % N, y = (k - x) / N, lane = Math.sin(x * 0.62 + Math.sin(y * 0.41) * 2.1) + Math.sin(y * 0.57 + Math.sin(x * 0.35) * 2.3), many = lane > 0.95 ? 0 : lane > 0.35 ? 1 : 2 + (any(k, 5.7) < 0.5), out = []; if (S.flat || Q.plain) return out;
       for (let i = 0; i < (Q.level === 'low' ? Math.min(1, many) : many); i++) { const a = any(k + i * 0.37, 47.3), b = any(k + i * 0.53, 13.1), X = x + a, Z = y + b, w = 0.80 + ((a * 7.7) % 1) * 0.55; out.push({ name: (b * 5.3) % 1 < 0.62 ? 'reed1' : 'reed2', x: X, y: Math.max(H.at(X, Z), WATER - 0.16) - 0.04, z: Z, w, h: w * (0.9 + b * 0.35), id: (a * 13.3) % 1, dense: 0 }); } return out;
     },
     /** Water lilies lie where it is open and still. */
@@ -192,7 +200,7 @@ function createGarden(group, S, C, H, Q, paint) {
 }
 
 function createNature(group, S, C, H, Q, paint) {
-  const { N } = S, SIDE = 12, A = gardener(S, H, Q, paint), { m, any, stand } = A, mat = leafMaterial(C), rock = rockMaterial(C, Q), ore = oreMaterial(C, Q), small = { fern: PLANTS.fern(tricks(Q)) }, where = new Map(), loose = new Map(), stumps = [], woods = createWoods(group, C, Q, S.air), /* two groups that are left out when the whole of a very wide land is in the picture: hundreds of pieces, each two or three dots high */ low = new THREE.Group(), ores = new THREE.Group(); group.add(low, ores);
+  const { N } = S, SIDE = 12, A = gardener(S, H, Q, paint), { m, any, stand } = A, mat = leafMaterial(C), rock = rockMaterial(C, Q), ore = oreMaterial(C, Q), small = { fern: PLANTS.fern(tricks(Q)) }, where = new Map(), loose = new Map(), stumps = [], woods = createWoods(group, C, Q, S.air), cut = new Map() /* what is gone, for whoever goes back in time */, /* two groups that are left out when the whole of a very wide land is in the picture: hundreds of pieces, each two or three dots high */ low = new THREE.Group(), ores = new THREE.Group(); group.add(low, ores);
   for (let cy = 0; cy < N; cy += SIDE) for (let cx = 0; cx < N; cx += SIDE) {
     const lists = new Map(); for (let y = cy; y < Math.min(N, cy + SIDE); y++) for (let x = cx; x < Math.min(N, cx + SIDE); x++) if (S.nodeK[y * N + x] && S.nodeK[y * N + x] < 5 && S.nodeK[y * N + x] !== K.TREE && S.nodeK[y * N + x] !== K.BERRY) { const n = A.goods(y * N + x).piece; (lists.get(n) || lists.set(n, []).get(n)).push(y * N + x); }
     lists.forEach((list, piece) => { const im = orePieces(piece, ore, list.length); list.forEach((k, i) => { const o = A.goods(k); im.put(i, m, o.turn); where.set(k, { im, i, x: o.x, y: o.y }); }); im.name = 'goods'; im.computeBoundingSphere(); ores.add(im); });
@@ -212,11 +220,13 @@ function createNature(group, S, C, H, Q, paint) {
     clear(x, y, w) { for (let j = y - 1; j <= y + w; j++) for (let i = x - 1; i <= x + w; i++) { const l = loose.get(j * N + i); if (l) { for (const [im, k] of l) { if (im.hide) { im.hide(k); continue; } im.setMatrixAt(k, none); im.instanceMatrix.needsUpdate = true; } loose.delete(j * N + i); } } },
     /** A tree comes down, a berry bush or ore seam is used up. */
     gone(k, now) {
-      const w = where.get(k); if (!w) return; where.delete(k); if (!w.tree) { w.im.setMatrixAt(w.i, none); w.im.instanceMatrix.needsUpdate = true; return; } w.bed.hide(w.i); if (w.tree.bush) return; let slot = 0; while (slots.has(slot)) slot++; if (slot < 24) { slots.add(slot); falling.push({ tree: w.tree, slot, at: now, way: any(k, 3.3) < 0.5 ? -1 : 1 }); felled.count(24); }
+      const w = where.get(k); if (!w) return; where.delete(k); cut.set(k, w); if (!w.tree) { w.im.setMatrixAt(w.i, none); w.im.instanceMatrix.needsUpdate = true; return; } w.bed.hide(w.i); if (w.tree.bush) return; let slot = 0; while (slots.has(slot)) slot++; if (slot < 24) { slots.add(slot); falling.push({ tree: w.tree, slot, at: now, way: any(k, 3.3) < 0.5 ? -1 : 1 }); felled.count(24); }
       const i = stumps.push(k) - 1, wide = w.tree.w; m.makeScale(wide, wide, wide).setPosition(w.x, H.at(w.x, w.y), w.y); stump.setMatrixAt(i % 600, m); stump.count = Math.min(600, stumps.length); stump.instanceMatrix.needsUpdate = true;
     },
+    /** A recording goes back to when it still stood there. */
+    grow(k) { const w = cut.get(k); if (!w) return; cut.delete(k); where.set(k, w); if (w.tree) { w.bed.set(w.i, w.tree); const i = stumps.lastIndexOf(k); if (i >= 0 && i >= stumps.length - 600) { stump.setMatrixAt(i % 600, none); stump.instanceMatrix.needsUpdate = true; } } else { const o = A.goods(k); w.im.put(w.i, m, o.turn); w.im.instanceMatrix.needsUpdate = true; } },
     update(now, dist = 20, span = 0) {
-      woods.update(dist, C.yaw, span); low.visible = span < 155; ores.visible = span < 320; if (lilies) lilies.visible = C.U.ice.value < 0.3; /* not on the ice */ for (let i = falling.length - 1; i >= 0; i--) { const f = falling[i], t = now - f.at; if (t > 2.8) { felled.hide(f.slot); slots.delete(f.slot); falling.splice(i, 1); if (!slots.size) felled.count(0); } else { const a = Math.min(1, t / 1.0); felled.set(f.slot, { ...f.tree, dense: 0, tilt: f.way * a * a * 1.42 * (1 - 0.03 * Math.sin(Math.max(0, t - 1) * 14) * Math.exp(-Math.max(0, t - 1) * 5)), sink: Math.max(0, t - 1.7) * 0.55 }); } }
+      woods.update(dist, C.yaw, span); low.visible = span < 155; ores.visible = span < 320; if (lilies) lilies.visible = C.U.ice.value < 0.3; /* not on the ice */ for (let i = falling.length - 1; i >= 0; i--) { const f = falling[i], t = now - f.at; if (t > 2.8 || t < -0.5 /* back in time */) { felled.hide(f.slot); slots.delete(f.slot); falling.splice(i, 1); if (!slots.size) felled.count(0); } else { const a = Math.min(1, t / 1.0); felled.set(f.slot, { ...f.tree, dense: 0, tilt: f.way * a * a * 1.42 * (1 - 0.03 * Math.sin(Math.max(0, t - 1) * 14) * Math.exp(-Math.max(0, t - 1) * 5)), sink: Math.max(0, t - 1.7) * 0.55 }); } }
     },
   };
 }

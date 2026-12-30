@@ -2,8 +2,10 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
   aetas-imperio-match - where friends on the internet find each other (server/meet.js). One Lambda (Node 22, arm64) behind an API Gateway
   WebSocket API, and one DynamoDB table with open tables and connections, which expire after six hours,
-  and the list of running matches (the names players have typed, the land), which goes when a match ends. No accounts, nothing is kept.
+  and the list of running matches (the names players have typed, the land), which goes when a match ends. No accounts.
+  What is kept: the public list of game types (server/kinds.js), each with the texts its maker wrote and a print of their device's word.
   One private bucket for songs that the owner plays to a match; each is deleted after a day.
+  One private bucket for the recordings of matches (server/films.js); each is deleted after five days, unless the owner has given it a star.
   The matches and the voices run between the browsers; only devices that cannot reach each other send their messages through here.
   Idle cost is about zero.
 
@@ -32,6 +34,15 @@ Resources:
       LifecycleConfiguration: { Rules: [{ Id: a-day, Status: Enabled, ExpirationInDays: 1, AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 } }] }
       CorsConfiguration: { CorsRules: [{ AllowedMethods: [GET, PUT], AllowedOrigins: !Split [',', !Ref AllowedOrigins], AllowedHeaders: [content-type], MaxAge: 3000 }] }
 
+  Films:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain      # those with a star are meant to stay
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      LifecycleConfiguration: { Rules: [{ Id: five-days, Status: Enabled, Prefix: reels/, ExpirationInDays: 5 }, { Id: unfinished, Status: Enabled, Prefix: '', AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 } }] }
+      CorsConfiguration: { CorsRules: [{ AllowedMethods: [GET, PUT], AllowedOrigins: !Split [',', !Ref AllowedOrigins], AllowedHeaders: [content-type], MaxAge: 3000 }] }
+
   Role:
     Type: AWS::IAM::Role
     Properties:
@@ -53,6 +64,9 @@ Resources:
               - Effect: Allow                                       # addresses for one song at a time
                 Action: [s3:PutObject, s3:GetObject]
                 Resource: !Sub '${Songs.Arn}/songs/*'
+              - Effect: Allow                                       # recordings: in, out, from one part to the other, and away
+                Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+                Resource: [!Sub '${Films.Arn}/reels/*', !Sub '${Films.Arn}/kept/*']
               - Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
                 Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/aetas-imperio-match:*'
@@ -76,7 +90,7 @@ Resources:
       Role: !GetAtt Role.Arn
       Code: { S3Bucket: !Ref CodeBucket, S3Key: !Ref CodeKey }
       Environment:
-        Variables: { TABLE: !Ref Table, ALLOWED_ORIGINS: !Ref AllowedOrigins, OWNER_CHECK: !Ref OwnerCheck, SONGS: !Ref Songs }
+        Variables: { TABLE: !Ref Table, ALLOWED_ORIGINS: !Ref AllowedOrigins, OWNER_CHECK: !Ref OwnerCheck, SONGS: !Ref Songs, FILMS: !Ref Films }
 
   Api:
     Type: AWS::ApiGatewayV2::Api

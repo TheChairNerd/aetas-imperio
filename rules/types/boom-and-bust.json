@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "boom-and-bust",
+  "name": { "en": "Boom and Bust", "es": "Auge y Quiebra" },
+  "note": { "en": "Lend and borrow gold at interest, even with rivals. Partners trade at lower fees, a Super Economy booms, and too much debt is a Fiscal Bomb. Best with three or more.", "es": "Presta y pide oro con interés, incluso a rivales. Los socios pagan menos comisión en el mercado, una Supereconomía prospera y demasiada deuda es una Bomba Fiscal. Mejor con tres o más." },
+  "by": "dolarsabroso",
+  "icon": "graph",
+  "colour": "#b8741f",
+  "economy": { "credit": true },
+  "usual": ["halls", "wonder", "relics"],
+  "screen": { "goal": { "en": "Win as in any conquest: take every Town Center, or let a Wonder stand for a year. On the way, gold can be lent and borrowed: open the Economy window.", "es": "Ganen como en cualquier conquista: tomen todos los centros urbanos, o mantengan una Maravilla en pie durante un año. En el camino se puede prestar y pedir oro: abran la ventana de Economía." } }
+}

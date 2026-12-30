@@ -4,6 +4,7 @@ import { at } from '../files.js';
 import * as THREE from 'three/webgpu';
 import { TEX, people, exactly } from './textures.js';
 import { daylight } from './flat.js';
+import { plainly, clad } from './plain.js';
 import { Fn, If, attribute, texture, varyingProperty, positionLocal, positionWorld, transformNormalToView, normalGeometry, vec4, vec3, vec2, float, mix, step, sin, cos, abs, max, min, fract, sign, smoothstep, exp, uv, cross, varying } from 'three/tsl';
 
 export const POSE = { idle: 0, walk: 1, hit: 2, shoot: 3, work: 4, die: 5, lie: 6 }, TEAM_PAINT = 2.35;
@@ -62,6 +63,7 @@ export function createTroops(scene, CX, bases) {
       } else If(fall.greaterThan(0.001), () => { const g = fall.mul(engine ? 0.35 : 1.45).mul(step(0.5, fract(A.z.mul(7))).mul(2).sub(1)), c = cos(g), s = sin(g), rot = (v) => vec3(v.x.mul(c).sub(v.y.mul(s)), v.x.mul(s).add(v.y.mul(c)), v.z); p.assign(rot(p)); ex.assign(rot(ex)); ey.assign(rot(ey)); p.y.addAssign(fall.mul(0.1).sub(is(6).select(0, max(t.sub(2.5), 0).mul(0.22)))); });
       const c = cos(P.w), s = sin(P.w), yaw = (v) => vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); vX.assign(yaw(ex)); vY.assign(yaw(ey)); return yaw(p).mul(0.88).add(P.xyz);
     })();
+    if (CX.plain) { const o = normalGeometry; return plainly(CX, mat, varying(clad(paint.xyz)), vX.mul(o.x).add(vY.mul(o.y)).add(cross(vX, vY).mul(o.z)).normalize()); }
     if (!WAY) { // without shading: its paint, and the light its corners take
       const layer = varying(paint.w), skin = texture(FOLK, uv()).depth(layer.add(0.5).toInt()), own = varying(vec4(mix(vec3(1.22, 1.0, 0.74), vec3(1.10, 1.0, 0.88), fract(A.z.mul(41.7))), fract(A.z.mul(17.31)).mul(0.42).add(0.80))), fur = beast ? mix(vec3(skin.rgb.dot(vec3(0.3, 0.59, 0.11))).mul(own.xyz), skin.rgb, 0.38).mul(own.w) : skin.rgb; const o = normalGeometry; mat.daylight = daylight(vX.mul(o.x).add(vY.mul(o.y)).add(cross(vX, vY).mul(o.z)).normalize());
       mat.colorNode = shade(mix(fur, skin.rgb.mul(varying(paint.xyz)).mul(TEAM_PAINT), skin.a).mul(1.22)); return mat;

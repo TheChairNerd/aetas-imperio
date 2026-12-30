@@ -7,13 +7,14 @@ friends on one Wi-Fi: PCs, Macs, iPads, tablets and phones in the same match. No
 
 - **A campaign that teaches the game.** The Long Chronicle: ten chapters from 878 to 2878, from a king who hides in a marsh to a colony among the stars, told aloud and painted.
 - **English and Spanish**, in every text and every voice.
-- **Eight ages**, twelve realms, up to sixteen players, eight kinds of game and 28 kinds of land in five sizes.
+- **Eight ages**, twelve realms, up to sixteen players, seven kinds of game, as many more as you make yourself, and 28 kinds of land in five sizes.
 - **Governments from the Industrial Age on.** Three to choose from, and changing your mind takes a revolution. In the Space Age the buildings of the free market
   take off and land elsewhere, those of the social democrats mend themselves, and those of the communists go below ground behind blast doors.
 - **Missiles, late and dear.** Ten seconds of countdown give everybody a chance to stop the launch, then the sirens sound. What it hits stays poisoned, unless it was behind blast doors.
 - **The year turns.** Farms give little in winter, and rivers freeze: the water that protects you today is a road for your enemy.
 - **Every building is made by code**, in the style of its region, age and politics. No two houses are alike; they get damaged, burn and collapse.
-- **Boom and Bust**: a kind of game in which realms lend each other gold at interest, with credit ratings everybody can read. By dolarsabroso.
+- **Computer players** on five levels, from one for beginners to one without mercy, and of six kinds: a Raider comes early on horseback, a Builder sits behind towers, a Scholar is always an age ahead. None of them gets free goods.
+- **Boom and Bust**: a game type in which realms lend each other gold at interest, with credit ratings everybody can read. By dolarsabroso.
 - **A last stand instead of a long search.** Whoever cannot build a Town Center any more has a short time left and is shown to everybody. After the match a graph tells its story.
 - **Railways** between two markets, **submarines** under the sea, **bombers** above.
 - **A rules workshop** (`rules/`): anybody makes their own kind of game there, without code, and plays it alone or with friends. See below.
@@ -22,6 +23,7 @@ friends on one Wi-Fi: PCs, Macs, iPads, tablets and phones in the same match. No
 - **Voice between friends**, straight from device to device.
 - **Friends anywhere**: open a table, send the link, play. The matches run between the players' own browsers, and when the host drops out, somebody else takes over.
 - **Watching**: every match on the internet is in a list, and anybody can look on, from the start or in the middle. Open tables stand in the list too, until they begin; the host decides whether anybody may sit down or only friends with the code. Spectators talk with the players only when a player lets them.
+- **Recorded matches**: every match can be watched again, through the eyes of every player and with their pointer. Matches on the internet stay for everybody for five days.
 
 ## Play offline
 

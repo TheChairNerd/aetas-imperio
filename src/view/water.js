@@ -2,9 +2,10 @@
 // the shore, white lace behind them, and what stands on the shore mirrored in it. On strong devices the mirror is a real second look at the scene, from
 // below, at a third of the size and only at what is tall enough to be seen in it (layer MIRROR); everywhere else the map of the woods answers for the trees.
 import * as THREE from 'three/webgpu';
-import { texture, positionWorld, cameraPosition, screenUV, transformNormalToView, vec2, vec3, float, int, mix, smoothstep, abs, max, min, clamp, floor, fract, exp, sin, mod, normalize, reflect } from 'three/tsl';
+import { texture, positionWorld, cameraPosition, screenUV, transformNormalToView, vec2, vec3, float, int, mix, smoothstep, step, abs, max, min, clamp, floor, fract, exp, sin, mod, normalize, reflect } from 'three/tsl';
 import { T, abyss } from '../sim/map.js';
 import { TEX } from './textures.js';
+import { plainly, tone } from './plain.js';
 import { waveFilm, FILM, LOOP } from './waves.js';
 export const WATER = -0.2, MIRROR = 1;
 /** The colour of the water: near the shore, far out, and how far one looks into it. */
@@ -68,6 +69,10 @@ export function createWater(group, { S, C, Q, N, W, high, wild, ground, coast })
   if (Q.flat) {
     const dp = float(WATER).sub(texture(high, p.add(0.5).div(W)).r), beat = sin(t.mul(0.9).add(p.x.mul(0.37)).add(p.y.mul(0.23))).mul(0.5).add(0.5), foamy = smoothstep(beat.mul(0.045).add(0.045), 0.01, abs(dp.sub(0.02))).mul(smoothstep(0.18, 0.62, lace.r)).mul(0.72), frost = smoothstep(0.35, 0.8, ice), base = mix(vec3(...nearC), vec3(...farC), smoothstep(0.1, 1.5, dp)).mul(lace.r.mul(0.35).add(0.9));
     m.colorNode = shade(mix(mix(base, vec3(0.9, 0.92, 0.93), foamy), vec3(0.58, 0.68, 0.75), frost), false, true); m.opacityNode = mix(max(smoothstep(-0.1, 1.0, dp).mul(0.62).add(0.36), foamy), float(0.97), frost).mul(smoothstep(-0.012, 0.022, dp)); m.emissiveNode = shade(U.sky.mul(vec3(0.05, 0.09, 0.15)).mul(frost.oneMinus()), false, true);
+  }
+  // The plain picture: three blues, for where one can wade, where boats go, and where submarines can dive.
+  if (Q.plain) {
+    const dp = float(WATER).sub(texture(high, p.add(0.5).div(W)).r), marshy = texture(wild, p.div(N)).b, c = mix(mix(mix(tone('shallow'), tone('water'), step(0.30, dp)), tone('deep'), step(1.5, dp)), tone('reeds'), step(0.30, marshy)); plainly(C, m, mix(c, tone('ice'), step(0.5, ice)), null, false); m.transparent = false; m.opacityNode = null; m.alphaTest = 0; m.depthWrite = true;
   }
   const mesh = new THREE.Mesh(geo, m); mesh.name = 'water'; mesh.receiveShadow = true; mesh.renderOrder = 1; group.add(mesh); mesh.visible = coast.any;
   // ── the second look, from below ──

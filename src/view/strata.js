@@ -5,6 +5,7 @@ import { attribute, texture, positionWorld, normalWorldGeometry, transformNormal
 import { noise } from '../sim/rng.js';
 import { TEX, GROUND } from './textures.js';
 import { WATER, kindOf } from './water.js';
+import { plainly, tone } from './plain.js';
 /** How deep the cut goes, in tiles; further where very deep water is cut. */
 export const DEEP = 8.4;
 const ROWS = { least: [0, 0.16, 0.8, 2.4, 5, DEEP], low: [0, 0.14, 0.5, 1.2, 2.0, 3.1, 4.6, 6.2, DEEP], mid: [0, 0.10, 0.28, 0.6, 1.0, 1.4, 1.8, 2.3, 2.9, 3.6, 4.4, 5.4, 6.8, DEEP], high: [0, 0.07, 0.16, 0.30, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.3, 2.6, 2.9, 3.25, 3.6, 4.0, 4.4, 4.9, 5.5, 6.2, 7.2, DEEP] };
@@ -21,6 +22,7 @@ const UNDER = {
 };
 
 function earthMaterial(C, Q, N, air, ground, turf) {
+  if (Q.plain) return plainly(C, new THREE.MeshLambertNodeMaterial(), tone('earth'), normalWorldGeometry, false);
   const { U, calm: n, shade } = C, K = UNDER[air] || UNDER[''], m = new THREE.MeshLambertNodeMaterial(), p = positionWorld, along = p.x.add(p.z), q = vec2(along, p.y), v = (c) => vec3(...c), least = Q.least;
   const wave = n(vec2(along.mul(0.027), 0.17)), swell = n(vec2(along.mul(0.11), 0.61)), grit = n(q.mul(0.47)), mark = texture(ground, p.xz.div(N)), bare = smoothstep(0.55, 0.85, mark.r), stony = smoothstep(0.45, 0.8, mark.g);
   const photo = (k, size, c, own) => (least ? v(own).mul(grit.g.mul(0.9).add(0.55)) : texture(TEX.ground, q.mul(size)).depth(k).rgb).mul(v(c)), grey = (c) => vec3(c.dot(vec3(0.3, 0.59, 0.11)));
@@ -41,6 +43,7 @@ const step2 = (v) => smoothstep(0.5, 0.52, v);
 
 /** Water behind glass: bright under its skin, darker further down, with light that moves in it; in winter there is ice on top. */
 function waterMaterial(C, Q, air) {
+  if (Q.plain) return plainly(C, new THREE.MeshLambertNodeMaterial(), tone('deep'), normalWorldGeometry, false);
   const { U, n, shade } = C, m = new THREE.MeshBasicNodeMaterial(), p = positionWorld, along = p.x.add(p.z), d = attribute('aDeep', 'float'), [near, far, clear] = kindOf(air), t = U.time, beam = n(vec2(along.mul(0.16).add(t.mul(0.011)).add(d.mul(0.05)), t.mul(0.006))).r;
   let c = mix(vec3(...near).mul(1.9), vec3(...far).mul(2.1), exp(d.mul(-1.7 / clear)).oneMinus()).mul(smoothstep(0.35, 0.7, beam).mul(exp(d.mul(-1.5))).mul(0.55).add(0.9)); c = mix(c, vec3(...near).mul(2.4).add(0.16), smoothstep(0.045, 0.012, d)); c = mix(c, mix(vec3(0.42, 0.55, 0.62), vec3(0.72, 0.80, 0.86), n(vec2(along.mul(0.3), d)).r), smoothstep(0.17, 0.13, d).mul(smoothstep(0.2, 0.6, U.ice)));
   c = c.mul(smoothstep(1.2, 5.0, d).mul(0.55).oneMinus()); m.colorNode = shade(c).mul(U.sky.mul(1.35).add(0.34)); return m;

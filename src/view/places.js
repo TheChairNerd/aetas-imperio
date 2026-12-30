@@ -26,7 +26,7 @@ const TALL = 3.5, LINEN = new THREE.Color('#d9ceb4');
 /** hue(team): the colour of a side, or null. Answers with draw(dt): the flags climb and fall, and every place has its ring. */
 export function createPlaces({ scene, S, C, Q, land, fx, hue }) {
   const doc = S.rule?.own; if (!doc?.places?.length) return null; const spots = [], flags = [];
-  doc.places.forEach((p, i) => (S.rule.spots[i] || []).forEach(([x, y], j) => { if (p.look === 'none') return; if (p.look !== 'ring') land.tread(Math.floor(x) - 2, Math.floor(y) - 2, 4, 1); const s = { i, j, x, y, z: land.heightAt(x, y), r: p.r || 5, look: p.look, up: 0, c: LINEN.clone() }; spots.push(s); if (p.look === 'flag') flags.push(s); if (p.look === 'fire') { const g = firepit(C, Q); g.position.set(x, s.z, y); scene.add(g); s.body = g; fx.fires.set(-10 - spots.length, s.fire = { x, y: s.z, z: y, smoke: [], fire: FLAMES, size: 2, tall: 1, burn: 0 }); } }));
+  doc.places.forEach((p, i) => (S.rule.spots[i] || []).forEach(([x, y], j) => { if (p.look === 'none') return; if (p.look !== 'ring') land.wear(Math.floor(x) - 2, Math.floor(y) - 2, 4, 1); const s = { i, j, x, y, z: land.heightAt(x, y), r: p.r || 5, look: p.look, up: 0, c: LINEN.clone() }; spots.push(s); if (p.look === 'flag') flags.push(s); if (p.look === 'fire') { const g = firepit(C, Q); g.position.set(x, s.z, y); scene.add(g); s.body = g; fx.fires.set(-10 - spots.length, s.fire = { x, y: s.z, z: y, smoke: [], fire: FLAMES, size: 2, tall: 1, burn: 0 }); } }));
   const rings = createRings(scene, land, S.N, spots);
   // All flags together are three things to draw: the stones they stand in, the poles, and the cloths.
   let cloths = null; const M = new THREE.Matrix4(); if (flags.length) {

@@ -5,6 +5,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, attribute, texture, uniform, uniformArray, varying, positionWorld, cameraPosition, cameraViewMatrix, vec2, vec3, vec4, float, int, mix, smoothstep, step, sin, cos, max, clamp, dot, floor, fract, length, log2, dFdx, dFdy } from 'three/tsl';
 import { woodsFrom, bookOf, roundOf } from './textures.js';
 import { createRounds } from './round.js';
+import { createPlainWoods } from './plain.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), EIGHTH = Math.PI / 4, lookOf = (yaw) => V(Math.sin(yaw) * Math.cos(0.78), Math.sin(0.78), Math.cos(yaw) * Math.cos(0.78)), LOOK = lookOf(EIGHTH), SUN = V(-0.55, 0.78, 0.36).normalize(), across = (d) => V(0, 1, 0).cross(d).normalize(), upward = (d) => d.clone().cross(across(d)).normalize(), node = (v) => vec3(v.x, v.y, v.z);
 /** How each kind turns in autumn: two colours to choose between, and how early it starts. */
@@ -84,6 +85,7 @@ const sheet = (k) => { const g = new THREE.PlaneGeometry(2, 2, k, k); g.deleteAt
 export function seasons() { const kinds = Object.keys(TURN), tone = (c) => { const v = new THREE.Color(c); return [v.r, v.g, v.b]; }; return { table: [...kinds.map((k) => [[...tone(TURN[k][0]), TURN[k][2]], [...tone(TURN[k][1]), 1]]), [[0, 0, 0, 0], [0, 0, 0, 0]]], of: (n) => { const i = kinds.indexOf(n.replace(/\d+$/, '')); return i < 0 ? kinds.length : i; }, tall: {} }; }
 /** Lays out beds of trees. A tree: { name, x, y, z, w, h, id, dense, blossom }. */
 export function createWoods(group, C, Q, air = '') {
+  if (Q.plain) { const trees = bookOf(air).info.trees; return createPlainWoods(group, C, (n) => trees[n]?.tall ?? 1); }
   const old = createReliefs(group, C, Q, air), kinds = Object.keys(TURN), beds = []; let all = null;
   // Bushes and reeds stay reliefs, and so do the thin bare branches of winter; every crown that has been photographed from all round is drawn that way. On a slow device
   // or line those photographs may arrive when the match has long begun: until then the reliefs stand there, and every bed remembers what grows in it.

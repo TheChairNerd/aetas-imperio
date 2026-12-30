@@ -16,6 +16,9 @@
 //   adm { exp, sig, do, … }       adm { … }                       whoever runs the place: what is being played, a match off the list, no new tables for now,
 //                                 god { id }                      the arbiter of the match they are watching (the keeper of the table is told), and
 //                                 song { url, name, late }        a song for everybody at one table; no url: it is over
+//   kinds { n, do, … }            kinds { n, … }                  the public list of game types that players have made: server/kinds.js
+//   films { n, do, … }            films { n, … }                  the recordings of matches, for five days: server/films.js
+import { createKinds } from './kinds.js'; import { createFilms } from './films.js';
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', HOUR = 3600e3, LIFE = 6 * HOUR, PATIENCE = 2500, MOST = 28, KEPT = 8 /* places that are kept for friends with the code */, SHOWN = 110e3, SHOW = 40, CODE = /^[B-DF-HJ-NP-TV-XZ]{5}$/, EYE = /^[B-DF-HJ-NP-TV-XZ]{8}$/, KEY = (k) => typeof k === 'string' && k.length >= 8 && k.length <= 80;
 export const tidy = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
 
@@ -28,12 +31,13 @@ const SONG = /^[a-z0-9]{20}$/, SOUND = /^audio\/[\w.+-]{1,40}$/, LOUD = 25e6, LE
 export const askAt = (url) => async (msg, sig) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ msg, sig }), signal: AbortSignal.timeout(4000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).ok === true; };
 
 /** verify(text, signature): is this pass really from whoever runs the place? Without it nobody has these powers. */
-export function createMeet({ kv, send, now = Date.now, random = Math.random, verify = null, songs = null /* where songs lie for a day: put(id, type, size), get(id) → addresses that are good for a while */ }) {
+export function createMeet({ kv, send, now = Date.now, random = Math.random, verify = null, songs = null /* where songs lie for a day: put(id, type, size), get(id) → addresses that are good for a while */, bins = null /* where recordings lie: server/films.js */ }) {
   const ttl = () => Math.floor((now() + LIFE) / 1000), alive = (it) => it && (!it.ttl || it.ttl * 1000 > now()), newCode = (n = 5) => Array.from({ length: n }, () => LETTERS[Math.floor(random() * LETTERS.length)]).join('');
   const conn = async (id) => { const it = await kv.get('C', id); return alive(it) ? it.data : null; }, sit = (id, code) => kv.put('C', id, { data: { code }, ttl: ttl() });
   /** Read, change, write only if nobody else wrote in between, otherwise do it again. fn answers false to leave everything as it is. */
   async function change(code, fn) { for (let i = 0; i < 12; i++) { const it = await kv.get('T', code); if (!alive(it)) return null; const t = it.data; if ((await fn(t)) === false) return t; if (await kv.put('T', code, { v: it.v + 1, data: t, ttl: ttl() }, it.v)) return t; } throw new Error('too busy'); }
   const tell = (list, m) => Promise.all(list.map((id) => send(id, m))), seat = (id, t) => send(id, { t: 'table', code: t.code, you: id, host: t.host === id, at: t.host, left: !!t.left, many: true /* it can hand round several notes in one call */ }).then(() => sing(id, t));
+  const kinds = createKinds({ kv, now, newCode }), films = bins ? createFilms({ kv, now, newCode, bins }) : null;
   /** The song that this table hears at the moment, for somebody who comes in the middle of it. */
   const sing = async (id, t) => { const s = t.song, late = s ? (now() - s.at) / 1000 : 0; if (s && songs && late < s.secs - 3) await send(id, { t: 'song', url: await songs.get(s.id), name: s.name, late: Math.round(late) }); };
 
@@ -57,7 +61,7 @@ export function createMeet({ kv, send, now = Date.now, random = Math.random, ver
   async function adm(id, m) {
     const reply = (d) => send(id, { t: 'adm', do: m.do, n: m.n, ...d }), no = await pass(m); if (no) return reply({ err: no }); const t = now(), h = { ...((await kv.get('Z', 'house'))?.data || {}) }; h.off = Object.fromEntries(Object.entries(h.off || {}).filter(([, at]) => t - at < 12 * HOUR));
     const keep = async () => { await kv.put('Z', 'house', { data: h }); set = { at: t, h }; };
-    if (m.do === 'house') { h.closed = !!m.closed; await keep(); } else if (m.do === 'off' && EYE.test(m.eye || '')) { if (m.on) delete h.off[m.eye]; else h.off[m.eye] = t; await keep(); }
+    if (m.do === 'kinds') return reply({ ok: true, now: t, kinds: await kinds.rule(m) }); if (m.do === 'films') return reply(films ? await films.rule(m).catch((e) => { console.error(e); return { err: 'No se pudo. Prueba otra vez.' }; }) : { err: 'Este servidor todavía no guarda partidas.' }); if (m.do === 'house') { h.closed = !!m.closed; await keep(); } else if (m.do === 'off' && EYE.test(m.eye || '')) { if (m.on) delete h.off[m.eye]; else h.off[m.eye] = t; await keep(); }
     else if (m.do === 'god') { const c = await conn(id), q = c && await kv.get('T', c.code); return reply(alive(q) && q.data.host && (await send(q.data.host, { t: 'god', id })) ? { ok: true } : { err: 'Nadie lleva esa mesa en este momento.' }); }
     else if (['upload', 'song', 'hush'].includes(m.do)) {
       if (!songs) return reply({ err: 'Este servidor todavía no guarda canciones.' }); const by = EYE.test(m.eye || '') ? await kv.get('E', m.eye) : null; if (!alive(by)) return reply({ err: 'Esa partida ya no está.' });
@@ -100,7 +104,8 @@ export function createMeet({ kv, send, now = Date.now, random = Math.random, ver
     async hear(id, m) {
       if (!m || typeof m.t !== 'string') return;
       if (m.t === 'to') await relay(id, m); else if (m.t === 'many') { if (Array.isArray(m.list)) await Promise.all(m.list.slice(0, 40).map((q) => relay(id, q))); }
-      else if (m.t === 'open') await open(id, m); else if (m.t === 'join') await join(id, m); else if (m.t === 'take') await take(id, m); else if (m.t === 'leave') await up(id, true); else if (m.t === 'list') await list(id); else if (m.t === 'adm') await adm(id, m); else if (m.t === 'show') await show(id, m);
+      else if (m.t === 'open') await open(id, m); else if (m.t === 'join') await join(id, m); else if (m.t === 'take') await take(id, m); else if (m.t === 'leave') await up(id, true); else if (m.t === 'list') await list(id); else if (m.t === 'adm') await adm(id, m); else if (m.t === 'show') await show(id, m); else if (m.t === 'kinds') await send(id, { t: 'kinds', n: whole(m.n, 1e9), ...(await kinds.hear(m).catch((e) => { console.error(e); return { err: 'busy' }; })) });
+      else if (m.t === 'films') await send(id, { t: 'films', n: whole(m.n, 1e9), ...(films ? await films.hear(m).catch((e) => { console.error(e); return { err: 'busy' }; }) : { err: 'none' }) });
       else if (m.t === 'hide') { const c = await conn(id), it = c && await kv.get('T', c.code); if (alive(it) && it.data.host === id) await hide(c.code); }
       else if (m.t === 'here') { const c = await conn(id); if (c) await change(c.code, (q) => { if (q.host !== id) return false; q.seen = now(); }); } else if (m.t === 'ping') { const c = await conn(id); if (c) { await sit(id, c.code); await change(c.code, () => {}); } }
     },

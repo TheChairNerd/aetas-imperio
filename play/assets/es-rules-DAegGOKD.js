@@ -198,7 +198,44 @@ A copy of it|Una copia
 Throw it away|Tirarlo
 Throw it away?|¿Tirarlo?
 No, go back|No, volver
-Six games that are ready to play. Open one to see how it is made; what you change goes into a copy of your own.|Seis juegos listos para jugar. Abre uno para ver cómo está hecho; lo que cambies queda en una copia tuya.
+These are ready to play. Open one to see how it is made; what you change goes into a copy of your own.|Estos están listos para jugar. Abre uno para ver cómo está hecho; lo que cambies queda en una copia tuya.
+With a link|Con un enlace
+For everybody|Para todo el mundo
+Take it out|Quitarlo
+Take it out?|¿Quitarlo?
+Taking it out …|Quitándolo…
+It is not in the public list any more.|Ya no está en la lista pública.
+It is in the public list.|Está en la lista pública.
+The public list has an older version of it.|La lista pública tiene una versión anterior.
+In the public list everybody finds it, here and in the game.|En la lista pública lo encuentra todo el mundo, aquí y en el juego.
+They see its texts and the name under “Made by”: write no real names and nothing that hurts anybody.|Verán sus textos y el nombre que aparece en «Hecho por»: no pongas nombres reales ni nada que haga daño a alguien.
+Before that it has to pass the check.|Antes tiene que pasar la prueba.
+Copy its address|Copiar su dirección
+Bring it up to date|Actualizarlo
+Show it to everybody|Mostrarlo a todo el mundo
+Sending it …|Enviándolo…
+The public list is up to date.|La lista pública está al día.
+Everybody can find it now.|Ya lo puede encontrar todo el mundo.
+It stays in the public list: take it out there first if you do not want that.|Seguirá en la lista pública: si no lo quieres así, quítalo primero de allí.
+Most played|Los más jugados
+Newest|Los más nuevos
+yours|tuyo
+yours, hidden for now|tuyo, oculto por ahora
+public|público
+public, older|público, anterior
+So many players have taken it to play|Cuántos jugadores lo han elegido para jugar
+Report it|Denunciarlo
+Report this game?|¿Denunciar este juego?
+If it insults somebody, shows somebody’s real name or lies about what it is, tell us.|Si insulta a alguien, muestra el nombre real de una persona o miente sobre lo que es, avísanos.
+When several players do, it is hidden until somebody has looked at it.|Cuando lo hacen varios jugadores, queda oculto hasta que alguien lo revise.
+Thank you.|Gracias.
+We will look at it.|Lo revisaremos.
+Nobody else has published a game yet.|Nadie más ha publicado un juego todavía.
+Yours could be the first: open it and press “Share”.|El tuyo podría ser el primero: ábrelo y pulsa «Compartir».
+This game was made with a newer version of the workshop.|Este juego se hizo con una versión más nueva del taller.
+Load the page again.|Recarga la página.
+This game is from the public list.|Este juego es de la lista pública.
+Read it, play it, or make it your own.|Léelo, juégalo o hazlo tuyo.
 Somebody sent you this game. Read it, play it, or make it your own.|Alguien te ha enviado este juego. Léelo, juégalo o hazlo tuyo.
 This link is broken: there is no game type in it.|Este enlace está roto: no contiene ningún tipo de juego.
 Points|Puntos
